@@ -410,7 +410,7 @@ pub fn rig_banner_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, acce
     out.push("<rect x=\"0\" y=\"0\" width=\"8\" height=\"320\" fill=\"${accent}\"/>\n")
     out.push("<path d=\"M8 0 H120 L104 22 H8 Z\" fill=\"${accent}\" opacity=\"0.9\"/>\n")
     out.push("<text x=\"20\" y=\"15\" font-family=\"${MONO}\" font-size=\"11\" letter-spacing=\"2\" fill=\"#0a0d11\" font-weight=\"700\">${esc(tagline)}</text>\n")
-    out.push("<text x=\"64\" y=\"74\" font-family=\"${MONO}\" font-size=\"13\" letter-spacing=\"3\" fill=\"${RIG_DIM}\">// KOSTYA.K // RIG-LINK // SECTOR 7</text>\n")
+    out.push("<text x=\"64\" y=\"74\" font-family=\"${MONO}\" font-size=\"13\" letter-spacing=\"3\" fill=\"${RIG_DIM}\">// KOSTYA.P // RIG-LINK // SECTOR 7</text>\n")
     let ts: u64 = 62u64
     while ts > 28u64 && measure(title.clone(), ts, true) > 820u64 {
         ts -= 2u64

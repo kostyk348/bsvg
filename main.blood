@@ -3,7 +3,7 @@
 /// deterministic output (no clock, no random).
 namespace bsvg
 
-const VERSION: str = "0.9.2"
+const VERSION: str = "0.9.3"
 
 // Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
 const C_BG: str = "#070b10"
