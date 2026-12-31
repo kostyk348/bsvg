@@ -408,7 +408,8 @@ pub fn rig_banner_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, acce
     out.push("<rect width=\"1280\" height=\"320\" fill=\"url(#rglow)\"/>\n")
     out.push("<rect x=\"0\" y=\"302\" width=\"1280\" height=\"18\" fill=\"url(#haz)\" opacity=\"0.9\"/>\n")
     out.push("<rect x=\"0\" y=\"0\" width=\"8\" height=\"320\" fill=\"${accent}\"/>\n")
-    out.push("<path d=\"M8 0 H120 L104 22 H8 Z\" fill=\"${accent}\" opacity=\"0.9\"/>\n")
+    let labw: u64 = measure(tagline.clone(), 11u64, true) + (tagline.len() * 2u64) + 34u64
+    out.push("<path d=\"M8 0 H${labw} L${labw - 16u64} 22 H8 Z\" fill=\"${accent}\" opacity=\"0.9\"/>\n")
     out.push("<text x=\"20\" y=\"15\" font-family=\"${MONO}\" font-size=\"11\" letter-spacing=\"2\" fill=\"#0a0d11\" font-weight=\"700\">${esc(tagline)}</text>\n")
     out.push("<text x=\"64\" y=\"74\" font-family=\"${MONO}\" font-size=\"13\" letter-spacing=\"3\" fill=\"${RIG_DIM}\">// KOSTYA.P // RIG-LINK // SECTOR 7</text>\n")
     let ts: u64 = 62u64
@@ -421,12 +422,18 @@ pub fn rig_banner_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, acce
         out.push("<rect x=\"${64u64 + tw + 12u64}\" y=\"${168u64 - ts + 4u64}\" width=\"${ts / 2u64}\" height=\"${ts - 8u64}\" fill=\"${accent}\" style=\"animation:blink 1.2s steps(1) infinite\"/>\n")
     }
     out.push("<rect x=\"64\" y=\"184\" width=\"120\" height=\"4\" fill=\"${accent}\"/>\n")
-    out.push("<text x=\"64\" y=\"220\" font-family=\"${MONO}\" font-size=\"19\" fill=\"${RIG_DIM}\">${esc(subtitle)}</text>\n")
+    let ss: u64 = 19u64
+    let ssu: u64 = ss
+    while ssu > 12u64 && measure(subtitle.clone(), ssu, false) > 860u64 {
+        ssu -= 1u64
+    }
+    let ss_use: u64 = ssu
+    out.push("<text x=\"64\" y=\"220\" font-family=\"${MONO}\" font-size=\"${ss_use}\" fill=\"${RIG_DIM}\">${esc(subtitle)}</text>\n")
     let cx: u64 = 64u64
     for tag in tags {
-        let cw: u64 = measure(tag.clone(), 13u64, false) + 26u64
+        let cw: u64 = measure(tag.clone(), 13u64, false) + 36u64
         out.push("<path d=\"M${cx} 246 H${cx + cw - 10u64} L${cx + cw} 261 L${cx + cw - 10u64} 276 H${cx} L${cx + 10u64} 261 Z\" fill=\"#0f141a\" stroke=\"${accent}\" stroke-width=\"1.2\"/>\n")
-        out.push("<text x=\"${cx + 16u64}\" y=\"266\" font-family=\"${MONO}\" font-size=\"13\" fill=\"${RIG_BONE}\">${esc(tag.clone())}</text>\n")
+        out.push("<text x=\"${cx + 18u64}\" y=\"266\" font-family=\"${MONO}\" font-size=\"13\" fill=\"${RIG_BONE}\">${esc(tag.clone())}</text>\n")
         cx += cw + 12u64
     }
     out.push("<g transform=\"translate(1064 84)\"><path d=\"M56 0 L104 28 V84 L56 112 L8 84 V28 Z\" fill=\"#0a0d11\" stroke=\"${accent}\" stroke-width=\"2\"/><g transform=\"translate(28 28) scale(0.875)\">")
