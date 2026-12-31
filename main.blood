@@ -3,7 +3,7 @@
 /// deterministic output (no clock, no random).
 namespace bsvg
 
-const VERSION: str = "0.7.1"
+const VERSION: str = "0.7.2"
 
 // Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
 const C_BG: str = "#070b10"
@@ -574,8 +574,9 @@ pub fn badge_svg(label: str, value: str, color: str, icon: str) -> str {
     let lab: str = std.text.upper(label.clone())
     let lab_w: u64 = measure(lab.clone(), 12u64, false) + (lab.len() * 13u64) / 10u64
     let lw: u64 = icon_w + 10u64 + lab_w + 14u64
-    let val_w: u64 = measure(value.clone(), 13u64, true)
-    let w: u64 = lw + 12u64 + val_w + 26u64
+    let val_m: u64 = measure(value.clone(), 13u64, true)
+    let val_w: u64 = val_m + val_m / 12u64
+    let w: u64 = lw + 12u64 + val_w + 28u64
     let h: u64 = 32u64
     let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(label.clone())}: ${esc(value.clone())}\">\n"
     out.push("<title>${esc(label.clone())}: ${esc(value.clone())}</title>\n")
@@ -1194,8 +1195,23 @@ test "badge_svg leaves room for uppercase letter-spaced labels before the divide
     let s: str = badge_svg("license".clone(), "MIT".clone(), C_AMBER.clone(), "shield".clone())
     // icon 26 + pad 10 + label "LICENSE" (50) + tracking 7*1.3 (9) + gap 14 = 109 -> divider; value x = 121
     assert std.text.contains(s.clone(), "x=\"121\"")
-    assert std.text.contains(s.clone(), "width=\"170\" height=\"32\"")
     assert std.text.contains(s.clone(), ">LICENSE</text>")
+    // the value text starts 11px right of the divider (lw-5..lw+1) and has >= 12% width slack
+    let a: str = badge_svg("x".clone(), "Saint Petersburg · remote / EU".clone(), C_AMBER.clone(), "".clone())
+    assert std.text.contains(a.clone(), "height=\"32\"")
+    let lab_w: u64 = measure("X".clone(), 12u64, false) + 1u64 * 13u64 / 10u64
+    let lw: u64 = 10u64 + lab_w + 14u64
+    let val_w: u64 = measure("Saint Petersburg · remote / EU".clone(), 13u64, true) + measure("Saint Petersburg · remote / EU".clone(), 13u64, true) / 12u64
+    let w: u64 = lw + 12u64 + val_w + 28u64
+    assert std.text.contains(a.clone(), "width=\"${w}\" height=\"32\"")
+    assert std.text.contains(a.clone(), "x=\"${lw + 12u64}\"")
+}
+
+test "rig_badge_svg leaves a gap between divider and value" {
+    let b: str = rig_badge_svg("license".clone(), "MIT".clone(), RIG_AMBER.clone(), "shield".clone())
+    // icon 28 + pad 10 + "LICENSE" (50 + 7*1.7=11) + gap 20 = 119 -> divider at 129..131; value x = 141
+    assert std.text.contains(b.clone(), "x=\"141\"")
+    assert std.text.contains(b.clone(), "height=\"34\"")
 }
 
 test "font presets resolve to stacks and unknown presets are empty" {
