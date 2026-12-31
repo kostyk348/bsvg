@@ -3,7 +3,7 @@
 /// deterministic output (no clock, no random).
 namespace bsvg
 
-const VERSION: str = "0.5.0"
+const VERSION: str = "0.6.0"
 
 // Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
 const C_BG: str = "#070b10"
@@ -19,7 +19,53 @@ const C_VIOLET: str = "#9d7bff"
 
 const MONO: str = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 
-const ANIM_CSS: str = "@keyframes scan{from{transform:translateY(-40px)}to{transform:translateY(360px)}}@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}@keyframes dash{to{stroke-dashoffset:-64}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes fadein{from{opacity:0}to{opacity:1}}@keyframes grow{from{transform:scaleY(0)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(14px)}}@keyframes breathe{0%,100%{opacity:.82}50%{opacity:1}}"
+const ANIM_CSS: str = "@keyframes scan{from{transform:translateY(-40px)}to{transform:translateY(360px)}}@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}@keyframes dash{to{stroke-dashoffset:-64}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes fadein{from{opacity:0}to{opacity:1}}@keyframes grow{from{transform:scaleY(0)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(14px)}}@keyframes breathe{0%,100%{opacity:.82}50%{opacity:1}}@keyframes shimmer{0%{transform:translateX(0) skewX(-18deg)}100%{transform:translateX(340px) skewX(-18deg)}}"
+
+// ---------------------------------------------------------------- fonts
+
+/// Font stacks by preset name. The stack is written into every <text> font-family, so any font
+/// installed on the viewer's machine (or a webfont with the same family) is used.
+pub fn font_stack(preset: str) -> str {
+    if preset == "mono" {
+        "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace".clone()
+    } else if preset == "sans" {
+        "system-ui,-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif".clone()
+    } else if preset == "serif" {
+        "Georgia,Cambria,Times New Roman,Liberation Serif,serif".clone()
+    } else if preset == "display" {
+        "Orbitron,Rajdhani,Audiowide,system-ui,sans-serif".clone()
+    } else if preset == "cyber" {
+        "JetBrains Mono,Fira Code,ui-monospace,monospace".clone()
+    } else if preset == "pixel" {
+        "Press Start 2P,VT323,ui-monospace,monospace".clone()
+    } else if preset == "condensed" {
+        "Roboto Condensed,Arial Narrow,system-ui,sans-serif".clone()
+    } else if preset == "hand" {
+        "Caveat,Bradley Hand,Comic Sans MS,cursive".clone()
+    } else if preset == "techno" {
+        "Rajdhani,Chakra Petch,Bahnschrift,system-ui,sans-serif".clone()
+    } else if preset == "gothic" {
+        "UnifrakturMaguntia,Old English Text MT,serif".clone()
+    } else if preset == "rounded" {
+        "Nunito,Quicksand,Varela Round,system-ui,sans-serif".clone()
+    } else if preset == "slab" {
+        "Roboto Slab,Rockwell,Georgia,serif".clone()
+    } else {
+        "".clone()
+    }
+}
+
+pub fn font_presets() -> Vec<str> {
+    ["mono".clone(), "sans".clone(), "serif".clone(), "display".clone(), "cyber".clone(), "pixel".clone(), "condensed".clone(), "hand".clone(), "techno".clone(), "gothic".clone(), "rounded".clone(), "slab".clone()].to_vec()
+}
+
+fn fonts_text() -> str {
+    let out = "font presets (use --font-preset NAME, or --font \"Family, fallback\" for any font)\n"
+    for p in font_presets() {
+        out.push("  ${p}  →  ${font_stack(p.clone())}\n")
+    }
+    out
+}
 
 const USAGE: str = """
 bsvg — SVG generator in Blood (animated banners, icons, charts, badges, terminal cards, waves, rings,
@@ -40,8 +86,11 @@ Usage:
   bsvg flow --labels "parse,build,test,ship" [--accent #hex] [--static] -o FILE
   bsvg deck --title T [--subtitle S] [--tag A,B] [--icon NAME] [--accent #hex] [--static] -o FILE
   bsvg measure --text TEXT [--size N]
-  bsvg palette
+  bsvg palette | fonts
   bsvg help | --version
+
+Every drawing command accepts --font "Family, fallback" (any font stack) or --font-preset NAME
+(mono, sans, serif, display, cyber, pixel, condensed, hand, techno, gothic, rounded, slab).
 
 Numbers in --data may be negative and have up to two decimals; ';' separates series.
 Animations are CSS/SMIL; --static drops them for viewers that strip animation.
@@ -518,21 +567,39 @@ pub fn chart_svg(kind: str, series: Vec<Series>, title: str, animate: bool) -> s
 /// Pill badge: dark label cell (+ optional icon) + colored value cell, widths measured from text.
 pub fn badge_svg(label: str, value: str, color: str, icon: str) -> str {
     let has_icon: bool = !icon.is_empty()
-    let icon_w: u64 = if has_icon { 22u64 } else { 0u64 }
-    let lw: u64 = measure(label.clone(), 13u64, false) + 20u64 + icon_w
-    let vw: u64 = measure(value.clone(), 13u64, true) + 20u64
+    let icon_w: u64 = if has_icon { 26u64 } else { 0u64 }
+    let lw: u64 = measure(label.clone(), 12u64, false) + 18u64 + icon_w
+    let vw: u64 = measure(value.clone(), 13u64, true) + 28u64
     let w: u64 = lw + vw
-    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} 28\" width=\"${w}\" height=\"28\" role=\"img\" aria-label=\"${esc(label.clone())}: ${esc(value.clone())}\">\n"
-    out.push("<rect width=\"${w}\" height=\"28\" rx=\"6\" fill=\"${C_PANEL}\"/>\n")
-    out.push("<path d=\"M${lw} 0 L${w - 6u64} 0 Q${w} 0 ${w} 6 L${w} 22 Q${w} 28 ${w - 6u64} 28 L${lw} 28 Z\" fill=\"${color}\"/>\n")
-    out.push("<rect x=\"0.5\" y=\"0.5\" width=\"${w - 1u64}\" height=\"27\" rx=\"5.5\" fill=\"none\" stroke=\"${C_LINE}\" stroke-width=\"1\"/>\n")
+    let h: u64 = 32u64
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(label.clone())}: ${esc(value.clone())}\">\n"
+    out.push("<title>${esc(label.clone())}: ${esc(value.clone())}</title>\n")
+    out.push("<style>${ANIM_CSS}</style>\n")
+    out.push("<defs>\n")
+    out.push("<linearGradient id=\"bbg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#101c28\"/><stop offset=\"1\" stop-color=\"#0a121a\"/></linearGradient>\n")
+    out.push("<linearGradient id=\"bedge\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"${color}\" stop-opacity=\"0.95\"/><stop offset=\"1\" stop-color=\"${color}\" stop-opacity=\"0.18\"/></linearGradient>\n")
+    out.push("<linearGradient id=\"bval\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\" stop-opacity=\"0.55\"/><stop offset=\"0.35\" stop-color=\"${color}\"/><stop offset=\"1\" stop-color=\"${color}\" stop-opacity=\"0.8\"/></linearGradient>\n")
+    out.push("<pattern id=\"bdots\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><circle cx=\"1\" cy=\"1\" r=\"0.55\" fill=\"${color}\" opacity=\"0.16\"/></pattern>\n")
+    out.push("<filter id=\"bglow\" x=\"-40%\" y=\"-80%\" width=\"180%\" height=\"260%\"><feGaussianBlur stdDeviation=\"1.5\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>\n")
+    out.push("<clipPath id=\"bclip\"><rect width=\"${w}\" height=\"${h}\" rx=\"16\"/></clipPath>\n")
+    out.push("</defs>\n")
+    out.push("<g clip-path=\"url(#bclip)\">\n")
+    out.push("<rect width=\"${w}\" height=\"${h}\" fill=\"url(#bbg)\"/>\n")
+    out.push("<rect width=\"${w}\" height=\"${h}\" fill=\"url(#bdots)\"/>\n")
+    out.push("<rect x=\"0\" y=\"0\" width=\"${lw}\" height=\"${h}\" fill=\"${color}\" opacity=\"0.08\"/>\n")
+    out.push("<rect x=\"-60\" y=\"0\" width=\"44\" height=\"${h}\" fill=\"#ffffff\" opacity=\"0.08\" style=\"animation:shimmer 3.8s linear infinite\"/>\n")
+    out.push("</g>\n")
+    out.push("<rect x=\"0.75\" y=\"0.75\" width=\"${w - 2u64}\" height=\"${h - 2u64}\" rx=\"15\" fill=\"none\" stroke=\"url(#bedge)\" stroke-width=\"1.5\"/>\n")
     if has_icon {
-        out.push("<g transform=\"translate(7 5) scale(0.28)\">")
+        out.push("<circle cx=\"16\" cy=\"16\" r=\"11\" fill=\"#070b10\" stroke=\"${color}\" stroke-width=\"1.2\"/>\n")
+        out.push("<g transform=\"translate(7.5 7.5) scale(0.27)\">")
         out.push(icon_body(icon))
         out.push("</g>\n")
     }
-    out.push("<text x=\"${(lw + icon_w) / 2u64}\" y=\"19\" text-anchor=\"middle\" font-family=\"${MONO}\" font-size=\"13\" fill=\"${C_INK}\">${esc(label)}</text>\n")
-    out.push("<text x=\"${lw + vw / 2u64}\" y=\"19\" text-anchor=\"middle\" font-family=\"${MONO}\" font-size=\"13\" font-weight=\"700\" fill=\"#070b10\">${esc(value)}</text>\n")
+    out.push("<text x=\"${icon_w + 10u64}\" y=\"21\" font-family=\"${MONO}\" font-size=\"12\" letter-spacing=\"1.2\" fill=\"#9fb3c4\">${esc(std.text.upper(label.clone()))}</text>\n")
+    out.push("<path d=\"M${lw - 1u64} 7 L${lw + 1u64} 7 L${lw - 3u64} 25 L${lw - 5u64} 25 Z\" fill=\"${color}\" opacity=\"0.55\"/>\n")
+    out.push("<text x=\"${lw + 10u64}\" y=\"21\" font-family=\"${MONO}\" font-size=\"13\" font-weight=\"700\" fill=\"url(#bval)\" filter=\"url(#bglow)\">${esc(value)}</text>\n")
+    out.push("<path d=\"M${w - 11u64} 6 L${w - 9u64} 9 L${w - 6u64} 11 L${w - 9u64} 13 L${w - 11u64} 16 L${w - 13u64} 13 L${w - 16u64} 11 L${w - 13u64} 9 Z\" fill=\"${color}\" opacity=\"0.9\" style=\"animation:pulse 2.6s ease-in-out infinite\"/>\n")
     out.push("</svg>\n")
     out
 }
@@ -690,6 +757,7 @@ struct Opts {
     percent: u64,
     size: u64,
     out: str,
+    font: str,
     animate: bool,
 }
 
@@ -715,6 +783,7 @@ fn default_opts() -> Opts {
         percent: 0u64,
         size: 128u64,
         out: "".clone(),
+        font: MONO.clone(),
         animate: true,
     }
 }
@@ -741,7 +810,7 @@ fn parse_args(args: Vec<str>) -> Result<Opts, Fail> {
         } else if a == "--animate" {
             o.animate = true
             i += 1
-        } else if a == "--title" || a == "--subtitle" || a == "--tag" || a == "--icon" || a == "--accent" || a == "--data" || a == "--type" || a == "--label" || a == "--value" || a == "--color" || a == "--text" || a == "--lines" || a == "--bars" || a == "--labels" || a == "--cols" || a == "--size" || a == "-o" {
+        } else if a == "--title" || a == "--subtitle" || a == "--tag" || a == "--icon" || a == "--accent" || a == "--data" || a == "--type" || a == "--label" || a == "--value" || a == "--color" || a == "--text" || a == "--lines" || a == "--bars" || a == "--labels" || a == "--cols" || a == "--font" || a == "--font-preset" || a == "--size" || a == "-o" {
             if i + 1 >= args.len() {
                 return .Err(fail_msg("$a needs a value"))
             }
@@ -770,6 +839,14 @@ fn parse_args(args: Vec<str>) -> Result<Opts, Fail> {
                 o.lines = v
             } else if a == "--labels" {
                 o.labels = v
+            } else if a == "--font" {
+                o.font = v
+            } else if a == "--font-preset" {
+                let st: str = font_stack(v.clone())
+                if st.is_empty() {
+                    return .Err(fail_msg("unknown font preset '$v' (try: bsvg fonts)"))
+                }
+                o.font = st
             } else if a == "-o" {
                 o.out = v
             } else if a == "--value" {
@@ -832,12 +909,13 @@ fn emit(text: str) -> u8 needs { std.sys.Stdio } {
     }
 }
 
-fn write_out(path: str, svg: str) -> Result<str, Fail> needs { std.sys.Fs } {
+fn write_out(path: str, font: str, svg: str) -> Result<str, Fail> needs { std.sys.Fs } {
     if path.is_empty() {
         return .Err(fail_msg("missing -o FILE"))
     }
-    let bytes: [u8] = svg
-    let n: u64 = svg.len()
+    let styled: str = if font == MONO { svg.clone() } else { std.text.replace(svg.clone(), MONO, font.clone()) }
+    let bytes: [u8] = styled
+    let n: u64 = styled.len()
     let wr: Result<(), Fail> = try {
         std.sys.Fs.write_atomic(path.clone(), bytes)?
         .Ok(())
@@ -873,6 +951,9 @@ pub fn main() -> u8 {
         if o.cmd == "palette" {
             return emit(palette_text())
         }
+        if o.cmd == "fonts" {
+            return emit(fonts_text())
+        }
         if o.cmd == "icons" {
             return emit("${std.text.join(icon_names(), " ")}\n")
         }
@@ -891,20 +972,20 @@ pub fn main() -> u8 {
             if o.name.is_empty() {
                 .Err(fail_msg("icon needs a NAME (try: bsvg icons)"))
             } else {
-                write_out(o.out.clone(), icon_svg(o.name.clone(), o.size, o.animate))
+                write_out(o.out.clone(), o.font.clone(), icon_svg(o.name.clone(), o.size, o.animate))
             }
         } else if o.cmd == "banner" {
             if o.title.is_empty() {
                 .Err(fail_msg("banner needs --title"))
             } else {
-                write_out(o.out.clone(), banner_svg(o.title.clone(), o.subtitle.clone(), o.tags.clone(), o.icon.clone(), o.accent.clone(), o.animate))
+                write_out(o.out.clone(), o.font.clone(), banner_svg(o.title.clone(), o.subtitle.clone(), o.tags.clone(), o.icon.clone(), o.accent.clone(), o.animate))
             }
         } else if o.cmd == "chart" {
             if o.data.is_empty() {
                 .Err(fail_msg("chart needs --data 1,2,3 or 1,2;3,4"))
             } else {
                 match parse_series(o.data.clone()) {
-                    .Ok(series) => write_out(o.out.clone(), chart_svg(o.kind.clone(), series, o.title.clone(), o.animate)),
+                    .Ok(series) => write_out(o.out.clone(), o.font.clone(), chart_svg(o.kind.clone(), series, o.title.clone(), o.animate)),
                     .Err(e) => .Err(e),
                 }
             }
@@ -912,7 +993,7 @@ pub fn main() -> u8 {
             if o.label.is_empty() || o.value.is_empty() {
                 .Err(fail_msg("badge needs --label and --value"))
             } else {
-                write_out(o.out.clone(), badge_svg(o.label.clone(), o.value.clone(), o.color.clone(), o.icon.clone()))
+                write_out(o.out.clone(), o.font.clone(), badge_svg(o.label.clone(), o.value.clone(), o.color.clone(), o.icon.clone()))
             }
         } else if o.cmd == "terminal" {
             let lines: Vec<str> = if o.lines.is_empty() {
@@ -920,17 +1001,17 @@ pub fn main() -> u8 {
             } else {
                 std.text.split(o.lines.clone(), ";")
             }
-            write_out(o.out.clone(), terminal_svg(o.title.clone(), lines, o.accent.clone(), o.animate))
+            write_out(o.out.clone(), o.font.clone(), terminal_svg(o.title.clone(), lines, o.accent.clone(), o.animate))
         } else if o.cmd == "wave" {
-            write_out(o.out.clone(), wave_svg(o.bars, o.color.clone(), o.animate))
+            write_out(o.out.clone(), o.font.clone(), wave_svg(o.bars, o.color.clone(), o.animate))
         } else if o.cmd == "ring" {
-            write_out(o.out.clone(), ring_svg(o.percent, o.label.clone(), o.color.clone(), o.animate))
+            write_out(o.out.clone(), o.font.clone(), ring_svg(o.percent, o.label.clone(), o.color.clone(), o.animate))
         } else if o.cmd == "sparkline" {
             if o.data.is_empty() {
                 .Err(fail_msg("sparkline needs --data 1,2,3"))
             } else {
                 match parse_series(o.data.clone()) {
-                    .Ok(series) => write_out(o.out.clone(), sparkline_svg(series[0].values.clone(), o.color.clone(), 240u64, 60u64)),
+                    .Ok(series) => write_out(o.out.clone(), o.font.clone(), sparkline_svg(series[0].values.clone(), o.color.clone(), 240u64, 60u64)),
                     .Err(e) => .Err(e),
                 }
             }
@@ -939,7 +1020,7 @@ pub fn main() -> u8 {
                 .Err(fail_msg("bars needs --labels \"a,b,c\" and --data \"1,2,3\""))
             } else {
                 match parse_series(o.data.clone()) {
-                    .Ok(series) => write_out(o.out.clone(), bars_svg(split_tags(o.labels.clone()), series[0].values.clone(), o.color.clone(), o.animate)),
+                    .Ok(series) => write_out(o.out.clone(), o.font.clone(), bars_svg(split_tags(o.labels.clone()), series[0].values.clone(), o.color.clone(), o.animate)),
                     .Err(e) => .Err(e),
                 }
             }
@@ -948,7 +1029,7 @@ pub fn main() -> u8 {
                 .Err(fail_msg("heatmap needs --data \"0,3,1,5\""))
             } else {
                 match parse_series(o.data.clone()) {
-                    .Ok(series) => write_out(o.out.clone(), heatmap_svg(series[0].values.clone(), o.cols, o.title.clone(), o.animate)),
+                    .Ok(series) => write_out(o.out.clone(), o.font.clone(), heatmap_svg(series[0].values.clone(), o.cols, o.title.clone(), o.animate)),
                     .Err(e) => .Err(e),
                 }
             }
@@ -956,13 +1037,13 @@ pub fn main() -> u8 {
             if o.labels.is_empty() {
                 .Err(fail_msg("flow needs --labels \"scan,parse,build,ship\""))
             } else {
-                write_out(o.out.clone(), flow_svg(split_tags(o.labels.clone()), o.accent.clone(), o.animate))
+                write_out(o.out.clone(), o.font.clone(), flow_svg(split_tags(o.labels.clone()), o.accent.clone(), o.animate))
             }
         } else if o.cmd == "deck" {
             if o.title.is_empty() {
                 .Err(fail_msg("deck needs --title"))
             } else {
-                write_out(o.out.clone(), deck_svg(o.title.clone(), o.subtitle.clone(), o.tags.clone(), o.icon.clone(), o.accent.clone(), o.animate))
+                write_out(o.out.clone(), o.font.clone(), deck_svg(o.title.clone(), o.subtitle.clone(), o.tags.clone(), o.icon.clone(), o.accent.clone(), o.animate))
             }
         } else {
             .Err(fail_msg("unknown command '${o.cmd}' (try: bsvg help)"))
@@ -1073,12 +1154,26 @@ test "chart_svg supports multiple series, negatives and decimals" {
     assert std.text.contains(line.clone(), "stroke=\"#5fd7ff\"")
 }
 
-test "badge_svg sizes from measured text and embeds an optional icon" {
+test "badge_svg is a 32px art pill with measured width, glow and a sparkle" {
     let s: str = badge_svg("blood".clone(), "0.0.28".clone(), C_GREEN.clone(), "".clone())
-    assert std.text.contains(s.clone(), "width=\"127\" height=\"28\"")
+    assert std.text.contains(s.clone(), "height=\"32\"")
+    assert std.text.contains(s.clone(), ">BLOOD</text>")
+    assert std.text.contains(s.clone(), "url(#bdots)")
+    assert std.text.contains(s.clone(), "animation:shimmer")
+    assert std.text.contains(s.clone(), "filter=\"url(#bglow)\"")
     let with_icon: str = badge_svg("blood".clone(), "0.0.28".clone(), C_GREEN.clone(), "chip".clone())
-    assert std.text.contains(with_icon.clone(), "translate(7 5) scale(0.28)")
-    assert std.text.contains(with_icon.clone(), "width=\"149\" height=\"28\"")
+    assert std.text.contains(with_icon.clone(), "translate(7.5 7.5) scale(0.27)")
+    assert std.text.contains(with_icon.clone(), "<circle cx=\"16\" cy=\"16\" r=\"11\"")
+    assert with_icon.len() > s.len()
+}
+
+test "font presets resolve to stacks and unknown presets are empty" {
+    assert font_presets().len() == 12u64
+    assert font_stack("mono".clone()) == MONO
+    assert std.text.contains(font_stack("pixel".clone()), "Press Start 2P")
+    assert std.text.contains(font_stack("display".clone()), "Orbitron")
+    assert font_stack("nope".clone()) == ""
+    assert std.text.contains(fonts_text(), "slab")
 }
 
 test "terminal_svg types lines with SMIL clip and a blinking cursor" {
