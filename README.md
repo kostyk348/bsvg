@@ -2,9 +2,7 @@
 
 <p align="center"><img src="docs/banner.svg" alt="bsvg" width="100%"></p>
 
-<p align="center"><img src="docs/badge-blood.svg" alt="Blood 0.0.28"> <img src="docs/badge-version.svg" alt="version 0.3.0"> <img src="docs/badge-license.svg" alt="MITPA-1.3"> <img src="docs/badge-deps.svg" alt="std only"> <img src="docs/badge-tests.svg" alt="tests green"></p>
-
-<p align="center"><img src="docs/deck.svg" alt="bsvg deck" width="100%"></p>
+<p align="center"><img src="docs/badge-blood.svg" alt="Blood 0.0.28"> <img src="docs/badge-version.svg" alt="version 0.4.0"> <img src="docs/badge-license.svg" alt="MIT"> <img src="docs/badge-deps.svg" alt="std only"> <img src="docs/badge-tests.svg" alt="tests green"></p>
 
 # bsvg
 
@@ -100,7 +98,13 @@ bsvg (one binary, std only)
 - Fonts are declared as `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`.
 - 17 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 20 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, sparkline, labeled bars, heatmap, flow, deck, error paths, `xmllint`).
 
-## What's new in 0.3.0
+## What's new in 0.4.0
+
+- **Icons, cooler**: every icon now gets a radial halo, faint grid, diagonal sheen, corner ticks, a glow filter on the glyph and two blinking status dots (animated); glyphs for `bsvg`, `graph`, `mail`, `passport`, `buring` and `bsup` were redrawn with more detail.
+- **One banner per repo**: `decorate.sh` now emits a single `docs/banner.svg` per repository (the separate deck is no longer embedded in README headers).
+- **Licenses**: the Blood toolbox repositories are MIT (see LICENSE); `decorate.sh` takes the license as a parameter and `decorate-legacy.sh` swaps shields.io badges in tadd, stepcore and CapsuleCraft for bsvg-generated ones.
+
+## What was new in 0.3.0
 
 Five more generators and six more icons, same palette and zero dependencies:
 
@@ -125,4 +129,4 @@ Built for the Blood toolbox of this workspace: every repository banner, icon, ba
 
 ## License
 
-MITPA-1.3 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Canonical text: https://github.com/kostyk348/MITPA
+MIT — see [LICENSE](LICENSE).

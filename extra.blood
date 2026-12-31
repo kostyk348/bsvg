@@ -243,10 +243,10 @@ pub fn deck_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, accent: st
 
 fn extra_icon_body(name: str) -> str {
     if name == "buring" {
-        return "<g ${stroke(C_AMBER.clone())}><circle cx=\"32\" cy=\"32\" r=\"23\" stroke-dasharray=\"10 6\"/><rect x=\"18\" y=\"24\" width=\"28\" height=\"18\" rx=\"3\"/><path d=\"M19 26 L32 37 L45 26\"/></g>"
+        return "<g ${stroke(C_AMBER.clone())}><circle cx=\"32\" cy=\"32\" r=\"24\" stroke-dasharray=\"12 6\" opacity=\"0.85\"/><circle cx=\"32\" cy=\"32\" r=\"17\" opacity=\"0.35\"/><rect x=\"20\" y=\"25\" width=\"24\" height=\"16\" rx=\"3\"/><path d=\"M21 27 L32 35 L43 27\"/><circle cx=\"32\" cy=\"8\" r=\"3.5\" fill=\"#46f2a0\" stroke=\"none\"/><path d=\"M32 32 L40 24\" opacity=\"0.7\"/></g>"
     }
     if name == "bsup" {
-        return "<g ${stroke(C_CYAN.clone())}><circle cx=\"32\" cy=\"32\" r=\"11\"/><path d=\"M32 8 L32 16 M32 48 L32 56 M8 32 L16 32 M48 32 L56 32 M15 15 L21 21 M43 43 L49 49 M49 15 L43 21 M21 43 L15 49\"/></g><circle cx=\"32\" cy=\"32\" r=\"4\" fill=\"#46f2a0\"/>"
+        return "<g ${stroke(C_CYAN.clone())}><circle cx=\"32\" cy=\"32\" r=\"10\"/><circle cx=\"32\" cy=\"32\" r=\"20\" stroke-dasharray=\"4 5\" opacity=\"0.6\"/><path d=\"M32 6 L32 12 M32 52 L32 58 M6 32 L12 32 M52 32 L58 32 M14 14 L18 18 M46 46 L50 50 M50 14 L46 18 M18 46 L14 50\"/><path d=\"M32 22 L32 28 M32 36 L32 42 M22 32 L28 32 M36 32 L42 32\"/></g><circle cx=\"32\" cy=\"32\" r=\"5\" fill=\"#46f2a0\"/><circle cx=\"32\" cy=\"32\" r=\"2\" fill=\"#070b10\"/>"
     }
     if name == "bstudio" {
         return "<g ${stroke(C_VIOLET.clone())}><path d=\"M32 6 L58 32 L32 58 L6 32 Z\"/><path d=\"M32 18 L46 32 L32 46 L18 32 Z\"/></g><circle cx=\"32\" cy=\"32\" r=\"4\" fill=\"#ffb347\"/>"

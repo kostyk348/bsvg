@@ -9,16 +9,16 @@ BSVG="$REPOS/bsvg/target/bsvg"
 BLOOD_VER="0.0.28"
 
 decorate() {
-  name="$1"; title="$2"; subtitle="$3"; tags="$4"; icon="$5"; accent="$6"; deps="$7"; version="$8"; demo="$9"; steps="${10}"
+  name="$1"; title="$2"; subtitle="$3"; tags="$4"; icon="$5"; accent="$6"; deps="$7"; version="$8"; demo="$9"; steps="${10}"; license="${11}"
   dir="$REPOS/$name"
   [ -d "$dir" ] || { echo "skip $name (no dir)"; return 0; }
   mkdir -p "$dir/docs"
   "$BSVG" icon "$icon" -o "$dir/docs/icon.svg" --size 96 --animate > /dev/null
   "$BSVG" banner --title "$title" --subtitle "$subtitle" --tag "$tags" --icon "$icon" --accent "$accent" -o "$dir/docs/banner.svg" > /dev/null
-  "$BSVG" deck --title "$title" --subtitle "$subtitle" --tag "$tags" --icon "$icon" --accent "$accent" -o "$dir/docs/deck.svg" > /dev/null
+  rm -f "$dir/docs/deck.svg"
   "$BSVG" badge --label blood --value "$BLOOD_VER" --color "#46f2a0" --icon chip -o "$dir/docs/badge-blood.svg" > /dev/null
   "$BSVG" badge --label version --value "$version" --color "#46f2a0" --icon bsvg -o "$dir/docs/badge-version.svg" > /dev/null
-  "$BSVG" badge --label license --value "MITPA-1.3" --color "#ffb347" --icon shield -o "$dir/docs/badge-license.svg" > /dev/null
+  "$BSVG" badge --label license --value "$license" --color "#ffb347" --icon shield -o "$dir/docs/badge-license.svg" > /dev/null
   "$BSVG" badge --label deps --value "$deps" --color "#5fd7ff" --icon cube -o "$dir/docs/badge-deps.svg" > /dev/null
   "$BSVG" badge --label tests --value "green" --color "#46f2a0" --icon radar -o "$dir/docs/badge-tests.svg" > /dev/null
   "$BSVG" terminal --title "$name" --accent "$accent" --lines "$demo" -o "$dir/docs/demo.svg" > /dev/null
@@ -34,8 +34,7 @@ decorate() {
   {
     printf '<p align="center"><img src="docs/icon.svg" width="88" height="88" alt="%s icon"></p>\n\n' "$name"
     printf '<p align="center"><img src="docs/banner.svg" alt="%s" width="100%%"></p>\n\n' "$name"
-    printf '<p align="center"><img src="docs/badge-blood.svg" alt="Blood %s"> <img src="docs/badge-version.svg" alt="version %s"> <img src="docs/badge-license.svg" alt="MITPA-1.3"> <img src="docs/badge-deps.svg" alt="%s"> <img src="docs/badge-tests.svg" alt="tests green"></p>\n\n' "$BLOOD_VER" "$version" "$deps"
-    printf '<p align="center"><img src="docs/deck.svg" alt="%s deck" width="100%%"></p>\n\n' "$name"
+    printf '<p align="center"><img src="docs/badge-blood.svg" alt="Blood %s"> <img src="docs/badge-version.svg" alt="version %s"> <img src="docs/badge-license.svg" alt="%s"> <img src="docs/badge-deps.svg" alt="%s"> <img src="docs/badge-tests.svg" alt="tests green"></p>\n\n' "$BLOOD_VER" "$version" "$license" "$deps"
   } > "$hdr"
   cat "$hdr" "$body" > "$dir/.readme-new.tmp"
   mv "$dir/.readme-new.tmp" "$dir/README.md"
@@ -43,14 +42,14 @@ decorate() {
   echo "decorated $name"
 }
 
-decorate agent-sidecar "agent-sidecar" "one binary, three backends · 27 MCP tools" "mcp,cdp,browser,tadd,museum" "agent-sidecar" "#46f2a0" "std + pkg" "0.2.0" "agent-sidecar doctor;browser :9223 OK · CDP :9222 OK;tadd daemon OK · museum 83 entries;agent-sidecar mcp — 27 tools" "browser,tadd,museum,mcp,agent"
-decorate bweb "bweb" "CLI + MCP client for blood-browser" "browser,mcp,cli" "bweb" "#46f2a0" "std + pkg" "0.1.0" "bweb md https://example.com;# Example Domain;bweb doctor — page API OK" "open,fetch,md,links,mcp"
-decorate btadd "btadd" "CLI client for the tadd terminal daemon" "tadd,terminal,cli" "btadd" "#ffb347" "std only" "0.1.0" "btadd run 'echo hello';hello;btadd blocks --limit 3;p0-b5 0 0 0ms echo hello" "spawn,send,capture,blocks,search"
-decorate bmuse "bmuse" "museum static site generator · data → HTML + search" "museum,static-site,search" "bmuse" "#ffb347" "std only" "0.1.0" "bmuse check;ok: 3 digests, 83 entries, 0 problems;bmuse build --out site;built 6 files, 83 entries -> site" "data,check,search,render,site"
-decorate bharness "bharness" "TOML scenario runner for tadd sessions" "tadd,toml,testing" "bharness" "#5fd7ff" "pkg/toml" "0.1.0" "bharness run examples/basic.toml;ok   echo prints (2 ms);4/4 steps passed" "toml,spawn,send,assert,report"
-decorate bscreen "bscreen" "visual regression · screenshots + pixel diff" "visual,regression,image" "bscreen" "#9d7bff" "pkg/image" "0.1.0" "bscreen snap https://example.com -o a.png;saved a.png (78809 bytes PNG);bscreen diff a.png b.png;0/480000 pixels differ (0.00%)" "snap,fetch,png,diff,suite"
-decorate bsvg "bsvg" "SVG generator · banners, icons, charts, badges, decks" "svg,icons,charts,animation" "bsvg" "#ff5f6d" "std only" "0.3.0" "bsvg banner --title demo --icon bsvg -o demo.svg;wrote demo.svg (4420 bytes SVG);bsvg deck --title demo -o deck.svg;wrote deck.svg (4305 bytes SVG)" "icon,banner,chart,badge,deck"
-decorate bgraph "bgraph" "call graph of Blood sources · mermaid, dot, json, html" "blood,graph,visualization,cli" "graph" "#9d7bff" "std only" "0.1.0" "bgraph ../agent-sidecar --format json;wrote graph.json (108 nodes, 218 edges);bgraph ../agent-sidecar --format html -o graph.html;wrote graph.html (61234 bytes)" "walk,parse,defs,calls,render"
-decorate apass "apass" "agent passport · vCard 4.0 identity cards for agents" "vcard,agents,identity,cli" "passport" "#46f2a0" "std only" "0.1.0" "apass new --name Forgessa --id forgessa -o forgessa.vcf;wrote forgessa.vcf (441 bytes, checksum 0f4c2a9b7e1d3a55);apass verify forgessa.vcf;ok: Forgessa (urn:agent:forgessa), checksum valid" "new,fold,checksum,verify,show"
-decorate buring "buring" "agent mail with an io_uring-shaped ring" "blood,mail,agents,io-uring" "buring" "#ffb347" "std only" "0.1.0" "buring submit --from a --to b --subject hi;submitted sqe 1: a -> b (hi);buring reap;delivered 1 -> b;buring recv --agent b;(1 messages, cursor 0 -> 1)" "submit,sq,reap,cq,recv"
-decorate bsup "bsup" "systemd-shaped supervisor for agent units" "blood,supervisor,systemd,agents" "bsup" "#5fd7ff" "pkg/toml" "0.1.0" "bsup install tick --restart always --cmd 'sleep 30';installed unit tick (restart always);bsup start tick;started tick pid 24311;bsup status;tick running 24311 0 always" "install,start,status,monitor,logs"
+decorate agent-sidecar "agent-sidecar" "one binary, three backends · 27 MCP tools" "mcp,cdp,browser,tadd,museum" "agent-sidecar" "#46f2a0" "std + pkg" "0.2.0" "agent-sidecar doctor;browser :9223 OK · CDP :9222 OK;tadd daemon OK · museum 83 entries;agent-sidecar mcp — 27 tools" "browser,tadd,museum,mcp,agent" "MIT"
+decorate bweb "bweb" "CLI + MCP client for blood-browser" "browser,mcp,cli" "bweb" "#46f2a0" "std + pkg" "0.1.0" "bweb md https://example.com;# Example Domain;bweb doctor — page API OK" "open,fetch,md,links,mcp" "MIT"
+decorate btadd "btadd" "CLI client for the tadd terminal daemon" "tadd,terminal,cli" "btadd" "#ffb347" "std only" "0.1.0" "btadd run 'echo hello';hello;btadd blocks --limit 3;p0-b5 0 0 0ms echo hello" "spawn,send,capture,blocks,search" "MIT"
+decorate bmuse "bmuse" "museum static site generator · data → HTML + search" "museum,static-site,search" "bmuse" "#ffb347" "std only" "0.1.0" "bmuse check;ok: 3 digests, 83 entries, 0 problems;bmuse build --out site;built 6 files, 83 entries -> site" "data,check,search,render,site" "MIT"
+decorate bharness "bharness" "TOML scenario runner for tadd sessions" "tadd,toml,testing" "bharness" "#5fd7ff" "pkg/toml" "0.1.0" "bharness run examples/basic.toml;ok   echo prints (2 ms);4/4 steps passed" "toml,spawn,send,assert,report" "MIT"
+decorate bscreen "bscreen" "visual regression · screenshots + pixel diff" "visual,regression,image" "bscreen" "#9d7bff" "pkg/image" "0.1.0" "bscreen snap https://example.com -o a.png;saved a.png (78809 bytes PNG);bscreen diff a.png b.png;0/480000 pixels differ (0.00%)" "snap,fetch,png,diff,suite" "MIT"
+decorate bsvg "bsvg" "SVG generator · banners, icons, charts, badges, decks" "svg,icons,charts,animation" "bsvg" "#ff5f6d" "std only" "0.4.0" "bsvg banner --title demo --icon bsvg -o demo.svg;wrote demo.svg (4420 bytes SVG);bsvg deck --title demo -o deck.svg;wrote deck.svg (4305 bytes SVG)" "icon,banner,chart,badge,deck" "MIT"
+decorate bgraph "bgraph" "call graph of Blood sources · mermaid, dot, json, html" "blood,graph,visualization,cli" "graph" "#9d7bff" "std only" "0.1.0" "bgraph ../agent-sidecar --format json;wrote graph.json (108 nodes, 218 edges);bgraph ../agent-sidecar --format html -o graph.html;wrote graph.html (61234 bytes)" "walk,parse,defs,calls,render" "MIT"
+decorate apass "apass" "agent passport · vCard 4.0 identity cards for agents" "vcard,agents,identity,cli" "passport" "#46f2a0" "std only" "0.1.0" "apass new --name Forgessa --id forgessa -o forgessa.vcf;wrote forgessa.vcf (441 bytes, checksum 0f4c2a9b7e1d3a55);apass verify forgessa.vcf;ok: Forgessa (urn:agent:forgessa), checksum valid" "new,fold,checksum,verify,show" "MIT"
+decorate buring "buring" "agent mail with an io_uring-shaped ring" "blood,mail,agents,io-uring" "buring" "#ffb347" "std only" "0.1.0" "buring submit --from a --to b --subject hi;submitted sqe 1: a -> b (hi);buring reap;delivered 1 -> b;buring recv --agent b;(1 messages, cursor 0 -> 1)" "submit,sq,reap,cq,recv" "MIT"
+decorate bsup "bsup" "systemd-shaped supervisor for agent units" "blood,supervisor,systemd,agents" "bsup" "#5fd7ff" "pkg/toml" "0.1.0" "bsup install tick --restart always --cmd 'sleep 30';installed unit tick (restart always);bsup start tick;started tick pid 24311;bsup status;tick running 24311 0 always" "install,start,status,monitor,logs" "MIT"
