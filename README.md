@@ -98,6 +98,13 @@ bsvg (one binary, std only)
 - Fonts are declared as `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`.
 - 17 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 20 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, sparkline, labeled bars, heatmap, flow, deck, error paths, `xmllint`).
 
+## What's new in 0.6.0 – 0.7.0
+
+- **Art badges** (`badge`): 32px pill with a gradient edge, halftone dot pattern, animated shimmer, glow filter on the value, four-point sparkle and an icon medallion; label is uppercase stencil, width measured from text.
+- **Fonts**: 12 presets (`bsvg fonts`): `mono sans serif display cyber pixel condensed hand techno gothic rounded slab`; `--font "Family, fallback"` accepts any stack, `--font-preset NAME` picks a preset. Every drawing command honours it (the stack replaces `ui-monospace,…` in every `<text>`).
+- **Social preview** (`social`): 1280×640 card (2:1) for GitHub's social preview. GitHub has **no API** to upload it — `scripts/social.sh` renders `docs/social-preview.png` with `rsvg-convert` (all cards < 100 KB, 1280×640), and `scripts/set-social.sh check|open <repo>|list` audits `usesCustomOpenGraphImage` via GraphQL and opens the Settings page for the manual upload.
+- **RIG style** (`rig-banner`, `rig-badge`): Signalis / Dead Space industrial look — steel plate gradient, hazard stripes, rivets, bone stencil label, signal-trace polyline, hex icon plate. Used for the GitHub profile banner and badges.
+
 ## What's new in 0.5.0
 
 Redesigned icons and banner — no slop:

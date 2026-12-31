@@ -124,3 +124,30 @@ RC=0
 grep -q 'bars needs --labels' "$TMP/err3" || fail "bars error: $(cat "$TMP/err3")"
 
 echo "SMOKE OK (bsvg: 20 icons, animated banner, multi-series charts, badge, terminal, wave, ring, measure, sparkline, bars, heatmap, flow, deck)"
+
+echo "[8] v0.6/0.7: art badge, fonts, social card, rig style"
+"$BIN" fonts | grep -q 'pixel' || fail "fonts list"
+"$BIN" fonts | grep -q 'slab' || fail "fonts slab"
+"$BIN" badge --label version --value 0.7.0 --color "#46f2a0" --icon bsvg -o "$TMP/art.svg" > /dev/null || fail "art badge"
+grep -q 'animation:shimmer' "$TMP/art.svg" || fail "badge shimmer"
+grep -q 'url(#bdots)' "$TMP/art.svg" || fail "badge dots"
+"$BIN" banner --title demo --subtitle "font" --icon bsvg --font-preset display -o "$TMP/font.svg" > /dev/null || fail "font preset"
+grep -q 'font-family="Orbitron' "$TMP/font.svg" || fail "display font applied"
+"$BIN" banner --title demo --subtitle "font" --icon bsvg --font "Comic Neue, sans-serif" -o "$TMP/font2.svg" > /dev/null || fail "--font"
+grep -q 'font-family="Comic Neue, sans-serif"' "$TMP/font2.svg" || fail "--font stack applied"
+"$BIN" social --title bsvg --subtitle "SVG generator" --tag svg,blood --icon bsvg --static -o "$TMP/social.svg" > /dev/null || fail "social"
+grep -q 'viewBox="0 0 1280 640"' "$TMP/social.svg" || fail "social size"
+"$BIN" rig-badge --label license --value MIT --color "#ff8a1f" --icon shield -o "$TMP/rigb.svg" > /dev/null || fail "rig-badge"
+grep -q 'url(#haz)' "$TMP/rigb.svg" || fail "rig badge hazard"
+"$BIN" rig-banner --title "Konstantin Parashchuk" --subtitle "Automation engineer" --tag rust,c --icon chip --accent "#c1121f" --label "// RIG" -o "$TMP/rig.svg" > /dev/null || fail "rig-banner"
+grep -q 'animation:blink' "$TMP/rig.svg" || fail "rig banner blink"
+grep -q 'url(#haz)' "$TMP/rig.svg" || fail "rig banner hazard"
+if command -v xmllint > /dev/null 2>&1; then
+  for f in art font font2 social rigb rig; do xmllint --noout "$TMP/$f.svg" || fail "xmllint $f"; done
+fi
+RC=0
+"$BIN" banner --title x --font-preset nope -o "$TMP/x.svg" > /dev/null 2> "$TMP/err4" || RC=$?
+[ "$RC" -eq 2 ] || fail "bad font preset exit $RC, want 2"
+grep -q 'unknown font preset' "$TMP/err4" || fail "font preset error: $(cat "$TMP/err4")"
+
+echo "SMOKE OK v0.7.0 (art badges, 12 font presets + --font, social card, rig-banner/rig-badge)"
