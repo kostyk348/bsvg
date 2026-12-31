@@ -258,9 +258,11 @@ fn rig_stripes(color: str) -> str {
 pub fn rig_badge_svg(label: str, value: str, color: str, icon: str) -> str {
     let has_icon: bool = !icon.is_empty()
     let icon_w: u64 = if has_icon { 28u64 } else { 0u64 }
-    let lw: u64 = measure(label.clone(), 12u64, false) + 16u64 + icon_w
-    let vw: u64 = measure(value.clone(), 13u64, true) + 22u64
-    let w: u64 = 10u64 + lw + vw
+    let lab: str = std.text.upper(label.clone())
+    let lab_w: u64 = measure(lab.clone(), 12u64, false) + (lab.len() * 17u64) / 10u64
+    let lw: u64 = icon_w + 10u64 + lab_w + 16u64
+    let val_w: u64 = measure(value.clone(), 13u64, true)
+    let w: u64 = 10u64 + lw + 14u64 + val_w + 22u64
     let h: u64 = 34u64
     let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(label.clone())}: ${esc(value.clone())}\">\n"
     out.push("<title>${esc(label.clone())}: ${esc(value.clone())}</title>\n")

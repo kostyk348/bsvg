@@ -3,7 +3,7 @@
 /// deterministic output (no clock, no random).
 namespace bsvg
 
-const VERSION: str = "0.7.0"
+const VERSION: str = "0.7.1"
 
 // Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
 const C_BG: str = "#070b10"
@@ -571,9 +571,11 @@ pub fn chart_svg(kind: str, series: Vec<Series>, title: str, animate: bool) -> s
 pub fn badge_svg(label: str, value: str, color: str, icon: str) -> str {
     let has_icon: bool = !icon.is_empty()
     let icon_w: u64 = if has_icon { 26u64 } else { 0u64 }
-    let lw: u64 = measure(label.clone(), 12u64, false) + 18u64 + icon_w
-    let vw: u64 = measure(value.clone(), 13u64, true) + 28u64
-    let w: u64 = lw + vw
+    let lab: str = std.text.upper(label.clone())
+    let lab_w: u64 = measure(lab.clone(), 12u64, false) + (lab.len() * 13u64) / 10u64
+    let lw: u64 = icon_w + 10u64 + lab_w + 14u64
+    let val_w: u64 = measure(value.clone(), 13u64, true)
+    let w: u64 = lw + 12u64 + val_w + 26u64
     let h: u64 = 32u64
     let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(label.clone())}: ${esc(value.clone())}\">\n"
     out.push("<title>${esc(label.clone())}: ${esc(value.clone())}</title>\n")
@@ -601,7 +603,7 @@ pub fn badge_svg(label: str, value: str, color: str, icon: str) -> str {
     }
     out.push("<text x=\"${icon_w + 10u64}\" y=\"21\" font-family=\"${MONO}\" font-size=\"12\" letter-spacing=\"1.2\" fill=\"#9fb3c4\">${esc(std.text.upper(label.clone()))}</text>\n")
     out.push("<path d=\"M${lw - 1u64} 7 L${lw + 1u64} 7 L${lw - 3u64} 25 L${lw - 5u64} 25 Z\" fill=\"${color}\" opacity=\"0.55\"/>\n")
-    out.push("<text x=\"${lw + 10u64}\" y=\"21\" font-family=\"${MONO}\" font-size=\"13\" font-weight=\"700\" fill=\"url(#bval)\" filter=\"url(#bglow)\">${esc(value)}</text>\n")
+    out.push("<text x=\"${lw + 12u64}\" y=\"21\" font-family=\"${MONO}\" font-size=\"13\" font-weight=\"700\" fill=\"url(#bval)\" filter=\"url(#bglow)\">${esc(value)}</text>\n")
     out.push("<path d=\"M${w - 11u64} 6 L${w - 9u64} 9 L${w - 6u64} 11 L${w - 9u64} 13 L${w - 11u64} 16 L${w - 13u64} 13 L${w - 16u64} 11 L${w - 13u64} 9 Z\" fill=\"${color}\" opacity=\"0.9\" style=\"animation:pulse 2.6s ease-in-out infinite\"/>\n")
     out.push("</svg>\n")
     out
@@ -1186,6 +1188,14 @@ test "badge_svg is a 32px art pill with measured width, glow and a sparkle" {
     assert std.text.contains(with_icon.clone(), "translate(7.5 7.5) scale(0.27)")
     assert std.text.contains(with_icon.clone(), "<circle cx=\"16\" cy=\"16\" r=\"11\"")
     assert with_icon.len() > s.len()
+}
+
+test "badge_svg leaves room for uppercase letter-spaced labels before the divider" {
+    let s: str = badge_svg("license".clone(), "MIT".clone(), C_AMBER.clone(), "shield".clone())
+    // icon 26 + pad 10 + label "LICENSE" (50) + tracking 7*1.3 (9) + gap 14 = 109 -> divider; value x = 121
+    assert std.text.contains(s.clone(), "x=\"121\"")
+    assert std.text.contains(s.clone(), "width=\"170\" height=\"32\"")
+    assert std.text.contains(s.clone(), ">LICENSE</text>")
 }
 
 test "font presets resolve to stacks and unknown presets are empty" {
