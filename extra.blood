@@ -239,6 +239,186 @@ pub fn deck_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, accent: st
     out
 }
 
+// ---------------------------------------------------------------- RIG style (Signalis / Dead Space)
+
+const RIG_BG1: str = "#171c22"
+const RIG_BG2: str = "#0a0d11"
+const RIG_STEEL: str = "#232b34"
+const RIG_BONE: str = "#e2ddd2"
+const RIG_DIM: str = "#8b98a6"
+const RIG_RED: str = "#c1121f"
+const RIG_AMBER: str = "#ff8a1f"
+
+fn rig_stripes(color: str) -> str {
+    "<pattern id=\"haz\" width=\"12\" height=\"12\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\"><rect width=\"12\" height=\"12\" fill=\"#0a0d11\"/><rect width=\"6\" height=\"12\" fill=\"${color}\"/></pattern>"
+}
+
+/// Industrial plate badge: hazard stripe on the left edge, steel gradient, rivets, bone label,
+/// accent value. Sharp 3px corners, no gradients on text — reads like a RIG readout.
+pub fn rig_badge_svg(label: str, value: str, color: str, icon: str) -> str {
+    let has_icon: bool = !icon.is_empty()
+    let icon_w: u64 = if has_icon { 28u64 } else { 0u64 }
+    let lw: u64 = measure(label.clone(), 12u64, false) + 16u64 + icon_w
+    let vw: u64 = measure(value.clone(), 13u64, true) + 22u64
+    let w: u64 = 10u64 + lw + vw
+    let h: u64 = 34u64
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(label.clone())}: ${esc(value.clone())}\">\n"
+    out.push("<title>${esc(label.clone())}: ${esc(value.clone())}</title>\n")
+    out.push("<defs>\n")
+    out.push(rig_stripes(color.clone()))
+    out.push("\n<linearGradient id=\"plate\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"${RIG_STEEL}\"/><stop offset=\"0.5\" stop-color=\"#1a2028\"/><stop offset=\"1\" stop-color=\"${RIG_BG2}\"/></linearGradient>\n")
+    out.push("<linearGradient id=\"bevel\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\" stop-opacity=\"0.16\"/><stop offset=\"1\" stop-color=\"#ffffff\" stop-opacity=\"0\"/></linearGradient>\n")
+    out.push("</defs>\n")
+    out.push("<rect width=\"${w}\" height=\"${h}\" rx=\"3\" fill=\"url(#plate)\"/>\n")
+    out.push("<rect width=\"${w}\" height=\"${h}\" rx=\"3\" fill=\"none\" stroke=\"#3a4552\" stroke-width=\"1\"/>\n")
+    out.push("<rect x=\"1\" y=\"1\" width=\"${w - 2u64}\" height=\"14\" rx=\"2\" fill=\"url(#bevel)\"/>\n")
+    out.push("<rect x=\"0\" y=\"0\" width=\"10\" height=\"${h}\" fill=\"url(#haz)\"/>\n")
+    out.push("<path d=\"M10 0 V${h}\" stroke=\"${color}\" stroke-width=\"1.5\" opacity=\"0.9\"/>\n")
+    out.push("<circle cx=\"15\" cy=\"5\" r=\"1.3\" fill=\"${RIG_BG2}\" stroke=\"#4a5665\" stroke-width=\"0.6\"/>\n")
+    out.push("<circle cx=\"${w - 5u64}\" cy=\"5\" r=\"1.3\" fill=\"${RIG_BG2}\" stroke=\"#4a5665\" stroke-width=\"0.6\"/>\n")
+    out.push("<circle cx=\"15\" cy=\"${h - 5u64}\" r=\"1.3\" fill=\"${RIG_BG2}\" stroke=\"#4a5665\" stroke-width=\"0.6\"/>\n")
+    out.push("<circle cx=\"${w - 5u64}\" cy=\"${h - 5u64}\" r=\"1.3\" fill=\"${RIG_BG2}\" stroke=\"#4a5665\" stroke-width=\"0.6\"/>\n")
+    if has_icon {
+        out.push("<rect x=\"18\" y=\"8\" width=\"18\" height=\"18\" rx=\"2\" fill=\"#0a0d11\" stroke=\"${color}\" stroke-width=\"1\"/>\n")
+        out.push("<g transform=\"translate(19 9) scale(0.25)\">")
+        out.push(icon_body(icon))
+        out.push("</g>\n")
+    }
+    out.push("<text x=\"${10u64 + icon_w + 12u64}\" y=\"23\" font-family=\"${MONO}\" font-size=\"12\" letter-spacing=\"1.6\" fill=\"${RIG_BONE}\">${esc(std.text.upper(label.clone()))}</text>\n")
+    out.push("<path d=\"M${10u64 + lw} 6 L${12u64 + lw} 6 L${10u64 + lw} 28 L${8u64 + lw} 28 Z\" fill=\"${color}\" opacity=\"0.85\"/>\n")
+    out.push("<text x=\"${12u64 + lw}\" y=\"23\" font-family=\"${MONO}\" font-size=\"13\" font-weight=\"700\" fill=\"${color}\">${esc(value)}</text>\n")
+    out.push("<path d=\"M${w - 14u64} 26 H${w - 6u64} M${w - 11u64} 29 H${w - 6u64}\" stroke=\"${color}\" stroke-width=\"1.2\" opacity=\"0.5\"/>\n")
+    out.push("</svg>\n")
+    out
+}
+
+/// RIG banner 1280x320: dark steel, hazard band, signal trace, hex icon plate, bone title.
+pub fn rig_banner_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, accent: str, tagline: str, animate: bool) -> str {
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 320\" width=\"1280\" height=\"320\" role=\"img\" aria-label=\"${esc(title.clone())}\">\n"
+    out.push("<title>${esc(title.clone())}</title>\n")
+    if animate {
+        out.push("<style>${ANIM_CSS}</style>\n")
+    }
+    out.push("<defs>\n")
+    out.push("<linearGradient id=\"rbg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"${RIG_BG1}\"/><stop offset=\"0.65\" stop-color=\"#0e1318\"/><stop offset=\"1\" stop-color=\"${RIG_BG2}\"/></linearGradient>\n")
+    out.push("<pattern id=\"rscan\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"4\" height=\"1\" fill=\"#ffffff\" opacity=\"0.035\"/></pattern>\n")
+    out.push(rig_stripes(accent.clone()))
+    out.push("\n<radialGradient id=\"rglow\" cx=\"0.86\" cy=\"0.5\" r=\"0.5\"><stop offset=\"0\" stop-color=\"${accent}\" stop-opacity=\"0.22\"/><stop offset=\"1\" stop-color=\"${accent}\" stop-opacity=\"0\"/></radialGradient>\n")
+    out.push("<clipPath id=\"rclip\"><rect width=\"1280\" height=\"320\" rx=\"10\"/></clipPath>\n")
+    out.push("</defs>\n")
+    out.push("<g clip-path=\"url(#rclip)\">\n")
+    out.push("<rect width=\"1280\" height=\"320\" fill=\"url(#rbg)\"/>\n")
+    out.push("<rect width=\"1280\" height=\"320\" fill=\"url(#rscan)\"/>\n")
+    out.push("<rect width=\"1280\" height=\"320\" fill=\"url(#rglow)\"/>\n")
+    out.push("<rect x=\"0\" y=\"302\" width=\"1280\" height=\"18\" fill=\"url(#haz)\" opacity=\"0.9\"/>\n")
+    out.push("<rect x=\"0\" y=\"0\" width=\"8\" height=\"320\" fill=\"${accent}\"/>\n")
+    out.push("<path d=\"M8 0 H120 L104 22 H8 Z\" fill=\"${accent}\" opacity=\"0.9\"/>\n")
+    out.push("<text x=\"20\" y=\"15\" font-family=\"${MONO}\" font-size=\"11\" letter-spacing=\"2\" fill=\"#0a0d11\" font-weight=\"700\">${esc(tagline)}</text>\n")
+    out.push("<text x=\"64\" y=\"74\" font-family=\"${MONO}\" font-size=\"13\" letter-spacing=\"3\" fill=\"${RIG_DIM}\">// KOSTYA.K // RIG-LINK // SECTOR 7</text>\n")
+    let ts: u64 = 62u64
+    while ts > 28u64 && measure(title.clone(), ts, true) > 820u64 {
+        ts -= 2u64
+    }
+    let tw: u64 = measure(title.clone(), ts, true)
+    out.push("<text x=\"64\" y=\"168\" font-family=\"${MONO}\" font-size=\"${ts}\" font-weight=\"700\" fill=\"${RIG_BONE}\">${esc(title.clone())}</text>\n")
+    if animate {
+        out.push("<rect x=\"${64u64 + tw + 12u64}\" y=\"${168u64 - ts + 4u64}\" width=\"${ts / 2u64}\" height=\"${ts - 8u64}\" fill=\"${accent}\" style=\"animation:blink 1.2s steps(1) infinite\"/>\n")
+    }
+    out.push("<rect x=\"64\" y=\"184\" width=\"120\" height=\"4\" fill=\"${accent}\"/>\n")
+    out.push("<text x=\"64\" y=\"220\" font-family=\"${MONO}\" font-size=\"19\" fill=\"${RIG_DIM}\">${esc(subtitle)}</text>\n")
+    let cx: u64 = 64u64
+    for tag in tags {
+        let cw: u64 = measure(tag.clone(), 13u64, false) + 26u64
+        out.push("<path d=\"M${cx} 246 H${cx + cw - 10u64} L${cx + cw} 261 L${cx + cw - 10u64} 276 H${cx} L${cx + 10u64} 261 Z\" fill=\"#0f141a\" stroke=\"${accent}\" stroke-width=\"1.2\"/>\n")
+        out.push("<text x=\"${cx + 16u64}\" y=\"266\" font-family=\"${MONO}\" font-size=\"13\" fill=\"${RIG_BONE}\">${esc(tag.clone())}</text>\n")
+        cx += cw + 12u64
+    }
+    out.push("<g transform=\"translate(1064 84)\"><path d=\"M56 0 L104 28 V84 L56 112 L8 84 V28 Z\" fill=\"#0a0d11\" stroke=\"${accent}\" stroke-width=\"2\"/><g transform=\"translate(28 28) scale(0.875)\">")
+    out.push(icon_body(icon))
+    out.push("</g></g>\n")
+    out.push("<polyline points=\"0,290 300,290 316,282 332,298 348,270 364,290 900,290 916,284 932,296 948,290 1280,290\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1.6\" opacity=\"0.55\"")
+    if animate {
+        out.push(" stroke-dasharray=\"900 900\" style=\"animation:draw 3.2s ease-out both\"")
+    }
+    out.push("/>\n")
+    out.push("<text x=\"1216\" y=\"288\" text-anchor=\"end\" font-family=\"${MONO}\" font-size=\"11\" letter-spacing=\"2\" fill=\"${RIG_DIM}\">v${VERSION} // ONLINE</text>\n")
+    out.push("</g>\n</svg>\n")
+    out
+}
+
+test "rig_badge_svg and rig_banner_svg draw the industrial plate" {
+    let b: str = rig_badge_svg("license".clone(), "MIT".clone(), RIG_AMBER.clone(), "shield".clone())
+    assert std.text.contains(b.clone(), "height=\"34\"")
+    assert std.text.contains(b.clone(), "url(#haz)")
+    assert std.text.contains(b.clone(), ">LICENSE</text>")
+    assert std.text.contains(b.clone(), ">MIT</text>")
+    assert std.text.contains(b.clone(), "url(#plate)")
+    let n: str = rig_banner_svg("Konstantin Parashchuk".clone(), "Automation engineer".clone(), ["rust".clone(), "c".clone()].to_vec(), "chip".clone(), RIG_RED.clone(), "// RIG".clone(), true)
+    assert std.text.starts_with(n.clone(), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 320\"")
+    assert std.text.contains(n.clone(), ">Konstantin Parashchuk</text>")
+    assert std.text.contains(n.clone(), "animation:blink")
+    assert std.text.contains(n.clone(), "url(#haz)")
+    assert std.text.contains(n.clone(), ">rust</text>")
+    let s: str = rig_banner_svg("x".clone(), "y".clone(), Vec.new<str>(), "bolt".clone(), RIG_RED.clone(), "// RIG".clone(), false)
+    assert !std.text.contains(s.clone(), "@keyframes")
+}
+
+/// 1280x640 GitHub social preview card (2:1): same visual language as the banner, taller.
+pub fn social_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, accent: str, animate: bool) -> str {
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 640\" width=\"1280\" height=\"640\" role=\"img\" aria-label=\"${esc(title.clone())}\">\n"
+    out.push("<title>${esc(title.clone())}</title>\n")
+    if animate {
+        out.push("<style>${ANIM_CSS}</style>\n")
+    }
+    out.push("<defs>\n")
+    out.push("<linearGradient id=\"sbg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#070b10\"/><stop offset=\"0.6\" stop-color=\"#0b1520\"/><stop offset=\"1\" stop-color=\"#0d1a24\"/></linearGradient>\n")
+    out.push("<pattern id=\"sgrid\" width=\"40\" height=\"40\" patternUnits=\"userSpaceOnUse\"><path d=\"M40 0 L0 0 0 40\" fill=\"none\" stroke=\"${C_LINE}\" stroke-width=\"1\" opacity=\"0.45\"/></pattern>\n")
+    out.push("<linearGradient id=\"sfade\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"${accent}\" stop-opacity=\"0.85\"/><stop offset=\"1\" stop-color=\"${accent}\" stop-opacity=\"0\"/></linearGradient>\n")
+    out.push("<clipPath id=\"sclip\"><rect width=\"1280\" height=\"640\" rx=\"20\"/></clipPath>\n")
+    out.push("</defs>\n")
+    out.push("<g clip-path=\"url(#sclip)\">\n")
+    out.push("<rect width=\"1280\" height=\"640\" fill=\"url(#sbg)\"/>\n")
+    out.push("<rect width=\"1280\" height=\"640\" fill=\"url(#sgrid)\"/>\n")
+    out.push("<rect x=\"0\" y=\"0\" width=\"10\" height=\"640\" fill=\"${accent}\"/>\n")
+    out.push("<rect x=\"10\" y=\"634\" width=\"1270\" height=\"3\" fill=\"url(#sfade)\"/>\n")
+    out.push("<path d=\"M1280 0 L1280 150 L1130 0 Z\" fill=\"${accent}\" opacity=\"0.16\"/>\n")
+    out.push("<rect x=\"1096\" y=\"104\" width=\"132\" height=\"132\" rx=\"30\" fill=\"${C_PANEL}\" stroke=\"${C_LINE}\" stroke-width=\"1.5\"/>\n")
+    out.push("<g transform=\"translate(1116 124) scale(1.75)\">")
+    out.push(icon_body(icon))
+    out.push("</g>\n")
+    out.push("<text x=\"72\" y=\"96\" font-family=\"${MONO}\" font-size=\"16\" letter-spacing=\"4\" fill=\"${C_MUT}\">BLOOD · ZERO DEPS · AGENT TOOLBOX</text>\n")
+    let ts: u64 = 96u64
+    while ts > 40u64 && measure(title.clone(), ts, true) > 960u64 {
+        ts -= 4u64
+    }
+    let tw: u64 = measure(title.clone(), ts, true)
+    out.push("<text x=\"72\" y=\"290\" font-family=\"${MONO}\" font-size=\"${ts}\" font-weight=\"700\" fill=\"${C_INK}\">${esc(title.clone())}</text>\n")
+    if animate {
+        out.push("<rect x=\"${72u64 + tw + 10u64}\" y=\"${290u64 - ts}\" width=\"${ts / 2u64}\" height=\"${ts}\" fill=\"${accent}\" style=\"animation:blink 1.1s steps(1) infinite\"/>\n")
+    }
+    out.push("<text x=\"72\" y=\"356\" font-family=\"${MONO}\" font-size=\"26\" fill=\"${C_MUT}\">${esc(subtitle)}</text>\n")
+    let cx: u64 = 72u64
+    for tag in tags {
+        chip(mut out, cx, 410u64, tag.clone(), accent.clone())
+        cx += measure(tag.clone(), 14u64, false) + 28u64 + 12u64
+    }
+    out.push("<text x=\"72\" y=\"588\" font-family=\"${MONO}\" font-size=\"18\" fill=\"${C_MUT}\">github.com/kostyk348/${esc(title)}</text>\n")
+    out.push("<text x=\"1208\" y=\"588\" text-anchor=\"end\" font-family=\"${MONO}\" font-size=\"15\" fill=\"${C_MUT}\">bsvg v${VERSION}</text>\n")
+    out.push("</g>\n</svg>\n")
+    out
+}
+
+test "social_svg is a 1280x640 preview card" {
+    let s: str = social_svg("bsvg".clone(), "SVG generator in Blood".clone(), ["svg".clone(), "blood".clone()].to_vec(), "bsvg".clone(), C_CORAL.clone(), true)
+    assert std.text.starts_with(s.clone(), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 640\"")
+    assert std.text.contains(s.clone(), ">bsvg</text>")
+    assert std.text.contains(s.clone(), ">svg</text>")
+    assert std.text.contains(s.clone(), "github.com/kostyk348/bsvg")
+    assert std.text.contains(s.clone(), "animation:blink")
+    let still: str = social_svg("x".clone(), "y".clone(), Vec.new<str>(), "bolt".clone(), C_AMBER.clone(), false)
+    assert !std.text.contains(still.clone(), "@keyframes")
+}
+
 test "sparkline_svg draws a polyline, area and end dot" {
     let s: str = sparkline_svg([1i64, 4i64, 2i64, 5i64].to_vec(), C_GREEN.clone(), 240u64, 60u64)
     assert std.text.starts_with(s.clone(), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 60\"")

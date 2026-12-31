@@ -3,7 +3,7 @@
 /// deterministic output (no clock, no random).
 namespace bsvg
 
-const VERSION: str = "0.6.0"
+const VERSION: str = "0.7.0"
 
 // Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
 const C_BG: str = "#070b10"
@@ -85,6 +85,9 @@ Usage:
   bsvg heatmap --data "0,3,1,5,2" [--cols 12] [--title T] [--static] -o FILE
   bsvg flow --labels "parse,build,test,ship" [--accent #hex] [--static] -o FILE
   bsvg deck --title T [--subtitle S] [--tag A,B] [--icon NAME] [--accent #hex] [--static] -o FILE
+  bsvg social --title T [--subtitle S] [--tag A,B] [--icon NAME] [--accent #hex] [--static] -o FILE   (1280x640)
+  bsvg rig-badge --label TEXT --value TEXT [--color #hex] [--icon NAME] -o FILE   (industrial plate)
+  bsvg rig-banner --title T [--subtitle S] [--tag A,B] [--icon NAME] [--accent #hex] [--label TAGLINE] [--static] -o FILE   (Signalis / Dead Space style)
   bsvg measure --text TEXT [--size N]
   bsvg palette | fonts
   bsvg help | --version
@@ -1038,6 +1041,24 @@ pub fn main() -> u8 {
                 .Err(fail_msg("flow needs --labels \"scan,parse,build,ship\""))
             } else {
                 write_out(o.out.clone(), o.font.clone(), flow_svg(split_tags(o.labels.clone()), o.accent.clone(), o.animate))
+            }
+        } else if o.cmd == "rig-badge" {
+            if o.label.is_empty() || o.value.is_empty() {
+                .Err(fail_msg("rig-badge needs --label and --value"))
+            } else {
+                write_out(o.out.clone(), o.font.clone(), rig_badge_svg(o.label.clone(), o.value.clone(), o.color.clone(), o.icon.clone()))
+            }
+        } else if o.cmd == "rig-banner" {
+            if o.title.is_empty() {
+                .Err(fail_msg("rig-banner needs --title"))
+            } else {
+                write_out(o.out.clone(), o.font.clone(), rig_banner_svg(o.title.clone(), o.subtitle.clone(), o.tags.clone(), o.icon.clone(), o.accent.clone(), o.label.clone(), o.animate))
+            }
+        } else if o.cmd == "social" {
+            if o.title.is_empty() {
+                .Err(fail_msg("social needs --title"))
+            } else {
+                write_out(o.out.clone(), o.font.clone(), social_svg(o.title.clone(), o.subtitle.clone(), o.tags.clone(), o.icon.clone(), o.accent.clone(), o.animate))
             }
         } else if o.cmd == "deck" {
             if o.title.is_empty() {
