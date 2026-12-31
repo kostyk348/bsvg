@@ -1,3 +1,11 @@
+<p align="center"><img src="docs/icon.svg" width="88" height="88" alt="bsvg icon"></p>
+
+<p align="center"><img src="docs/banner.svg" alt="bsvg" width="100%"></p>
+
+<p align="center"><img src="docs/badge-blood.svg" alt="Blood 0.0.28"> <img src="docs/badge-version.svg" alt="version 0.3.0"> <img src="docs/badge-license.svg" alt="MITPA-1.3"> <img src="docs/badge-deps.svg" alt="std only"> <img src="docs/badge-tests.svg" alt="tests green"></p>
+
+<p align="center"><img src="docs/deck.svg" alt="bsvg deck" width="100%"></p>
+
 # bsvg
 
 **SVG generator in Blood: animated neon banners, geometric icons, multi-series charts, badges, typing terminal cards, waveforms and progress rings — zero dependencies, deterministic output.**
@@ -90,7 +98,26 @@ bsvg (one binary, std only)
 - Charts: one y-axis, up to five series colors cycling, up to two decimal places (fixed-point hundredths — no floats), no x-axis labels, no tooltips; `--data` values per series must be equal length.
 - Filters are limited to `feGaussianBlur`, `feTurbulence`/`feColorMatrix` noise and `feMerge`; no SVG masks other than `clipPath`.
 - Fonts are declared as `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`.
-- 11 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 14 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, error paths, `xmllint`).
+- 17 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 20 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, sparkline, labeled bars, heatmap, flow, deck, error paths, `xmllint`).
+
+## What's new in 0.3.0
+
+Five more generators and six more icons, same palette and zero dependencies:
+
+```sh
+bsvg sparkline --data "1,3,2,5,4" [--color #hex] -o FILE
+bsvg bars --labels "a,b,c" --data "3,7,5" [--color #hex] [--static] -o FILE
+bsvg heatmap --data "0,3,1,5,2" [--cols 12] [--title T] [--static] -o FILE
+bsvg flow --labels "parse,build,test,ship" [--accent #hex] [--static] -o FILE
+bsvg deck --title T [--subtitle S] [--tag A,B] [--icon NAME] [--accent #hex] [--static] -o FILE
+```
+
+- **sparkline** — 240×60 inline polyline + area + end dot, any signed decimals.
+- **bars** — horizontal labeled bars (labels measured, values formatted via `fmt_scaled`, grow animation optional).
+- **heatmap** — contribution-style grid of five intensity levels, configurable `--cols`, staggered fade-in.
+- **flow** — pipeline of measured boxes joined by arrows with animated dashes.
+- **deck** — 1200×630 social card: grid, glow, scanline, auto-shrunk title, chips, big icon, repo footer.
+- **icons** — `buring bsup bstudio bolt radar cube` (20 total).
 
 ## Provenance
 

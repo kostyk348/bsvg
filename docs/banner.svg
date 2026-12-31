@@ -23,13 +23,15 @@
 <text x="64" y="72" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="3" fill="#7d92a3">BLOOD · ZERO DEPS · AGENT TOOLBOX</text>
 <text x="64" y="156" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="58" font-weight="700" fill="#e8f1f2">bsvg</text>
 <rect x="216" y="98" width="29" height="58" fill="#ff5f6d" class="blink" style="animation:blink 1.1s steps(1) infinite"/>
-<text x="64" y="204" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" fill="#7d92a3">SVG generator · banners, icons, charts, badges</text>
+<text x="64" y="204" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" fill="#7d92a3">SVG generator · banners, icons, charts, badges, decks</text>
 <rect x="64" y="236" width="53" height="30" rx="15" fill="#0d141c" stroke="#ff5f6d" stroke-width="1.5"/>
 <text x="78" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#ff5f6d">svg</text>
 <rect x="129" y="236" width="70" height="30" rx="15" fill="#0d141c" stroke="#ff5f6d" stroke-width="1.5"/>
 <text x="143" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#ff5f6d">icons</text>
 <rect x="211" y="236" width="78" height="30" rx="15" fill="#0d141c" stroke="#ff5f6d" stroke-width="1.5"/>
 <text x="225" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#ff5f6d">charts</text>
-<text x="1216" y="292" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#7d92a3">v0.2.0</text>
+<rect x="301" y="236" width="104" height="30" rx="15" fill="#0d141c" stroke="#ff5f6d" stroke-width="1.5"/>
+<text x="315" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#ff5f6d">animation</text>
+<text x="1216" y="292" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#7d92a3">v0.3.0</text>
 </g>
 </svg>

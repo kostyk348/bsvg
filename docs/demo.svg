@@ -14,10 +14,10 @@
 <rect x="482" y="61" width="9" height="19" fill="#ff5f6d" class="blink" style="animation:blink 1s steps(1) infinite"/>
 <clipPath id="clip1"><rect x="22" y="88" width="305" height="26"><animate attributeName="width" values="0;305" dur="14000ms" begin="350ms" fill="freeze"/></rect></clipPath>
 <g clip-path="url(#clip1)"><text x="24" y="106" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  wrote demo.svg (4420 bytes SVG)</text></g>
-<clipPath id="clip2"><rect x="22" y="118" width="377" height="26"><animate attributeName="width" values="0;377" dur="18000ms" begin="700ms" fill="freeze"/></rect></clipPath>
-<g clip-path="url(#clip2)"><text x="24" y="136" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e8f1f2">$ bsvg chart --data 3,7,5,12 -o chart.svg</text></g>
-<rect x="401" y="121" width="9" height="19" fill="#ff5f6d" class="blink" style="animation:blink 1s steps(1) infinite"/>
-<clipPath id="clip3"><rect x="22" y="148" width="314" height="26"><animate attributeName="width" values="0;314" dur="15000ms" begin="1050ms" fill="freeze"/></rect></clipPath>
-<g clip-path="url(#clip3)"><text x="24" y="166" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  wrote chart.svg (3996 bytes SVG)</text></g>
+<clipPath id="clip2"><rect x="22" y="118" width="332" height="26"><animate attributeName="width" values="0;332" dur="16000ms" begin="700ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip2)"><text x="24" y="136" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e8f1f2">$ bsvg deck --title demo -o deck.svg</text></g>
+<rect x="356" y="121" width="9" height="19" fill="#ff5f6d" class="blink" style="animation:blink 1s steps(1) infinite"/>
+<clipPath id="clip3"><rect x="22" y="148" width="305" height="26"><animate attributeName="width" values="0;305" dur="14000ms" begin="1050ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip3)"><text x="24" y="166" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  wrote deck.svg (4305 bytes SVG)</text></g>
 <rect x="0" y="0" width="760" height="44" fill="#ff5f6d" opacity="0.05" class="scan" style="animation:scan 5.5s linear infinite"/>
 </svg>
