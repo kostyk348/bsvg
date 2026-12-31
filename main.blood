@@ -1,0 +1,565 @@
+/// bsvg — SVG generator in Blood: neon banners, geometric icons, charts and badges.
+/// Zero dependencies (std only), deterministic output (no clock, no random).
+namespace bsvg
+
+const VERSION: str = "0.1.0"
+
+// Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
+const C_BG: str = "#070b10"
+const C_PANEL: str = "#0d141c"
+const C_LINE: str = "#1c2a38"
+const C_INK: str = "#e8f1f2"
+const C_MUT: str = "#7d92a3"
+const C_GREEN: str = "#46f2a0"
+const C_AMBER: str = "#ffb347"
+const C_CYAN: str = "#5fd7ff"
+const C_CORAL: str = "#ff5f6d"
+const C_VIOLET: str = "#9d7bff"
+
+const MONO: str = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+
+const USAGE: str = """
+bsvg — SVG generator in Blood (banners, icons, charts, badges)
+
+Usage:
+  bsvg icon NAME -o FILE [--size N]              geometric icon (64x64 viewBox, scaled)
+  bsvg icons                                     list icon names
+  bsvg banner --title T [--subtitle S] [--tag A,B] [--icon NAME] -o FILE
+  bsvg chart --data 1,2,3 [--type bar|line] [--title T] -o FILE
+  bsvg badge --label TEXT --value TEXT [--color #hex] -o FILE
+  bsvg palette                                   print the palette
+  bsvg help | --version
+
+Icons: agent-sidecar bmuse bharness bscreen bweb btadd bsvg tadd graph mail passport shield chip ring
+"""
+
+@derive(std.Eq)
+pub struct Fail {
+    pub message: str,
+}
+
+pub fn fail_msg(m: str) -> Fail {
+    Fail { message: m.clone() }
+}
+
+/// XML-escape text for SVG content and attributes.
+pub fn esc(s: str) -> str {
+    let t: str = std.text.replace(s.clone(), "&", "&amp;")
+    t = std.text.replace(t, "<", "&lt;")
+    t = std.text.replace(t, ">", "&gt;")
+    t = std.text.replace(t, "\"", "&quot;")
+    std.text.replace(t, "'", "&#39;")
+}
+
+// ---------------------------------------------------------------- icons
+
+/// Icon names (the glyph set is closed and deterministic).
+pub fn icon_names() -> Vec<str> {
+    ["agent-sidecar".clone(), "bmuse".clone(), "bharness".clone(), "bscreen".clone(), "bweb".clone(), "btadd".clone(), "bsvg".clone(), "tadd".clone(), "graph".clone(), "mail".clone(), "passport".clone(), "shield".clone(), "chip".clone(), "ring".clone()].to_vec()
+}
+
+fn stroke(color: str) -> str {
+    "fill=\"none\" stroke=\"${color}\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+}
+
+/// Inner markup of an icon on a 64x64 viewBox (no `<svg>` wrapper).
+pub fn icon_body(name: str) -> str {
+    if name == "agent-sidecar" {
+        // hexagon hub with three spokes to small nodes
+        return "<g ${stroke(C_GREEN.clone())}><path d=\"M32 6 L55 19 L55 45 L32 58 L9 45 L9 19 Z\"/><circle cx=\"32\" cy=\"32\" r=\"6\" fill=\"#46f2a0\" stroke=\"none\"/><path d=\"M32 26 L32 10 M32 38 L32 54 M26 35 L13 42 M38 35 L51 42\"/><circle cx=\"32\" cy=\"8\" r=\"3\" fill=\"#5fd7ff\" stroke=\"none\"/><circle cx=\"11\" cy=\"43\" r=\"3\" fill=\"#ffb347\" stroke=\"none\"/><circle cx=\"53\" cy=\"43\" r=\"3\" fill=\"#ffb347\" stroke=\"none\"/></g>"
+    }
+    if name == "bmuse" {
+        // museum pediment + columns + amber steps
+        return "<g ${stroke(C_AMBER.clone())}><path d=\"M6 22 L32 8 L58 22 Z\"/><path d=\"M12 22 L12 46 M24 22 L24 46 M40 22 L40 46 M52 22 L52 46\"/><path d=\"M6 50 L58 50 M10 56 L54 56\"/></g><circle cx=\"32\" cy=\"18\" r=\"3\" fill=\"#ffb347\"/>"
+    }
+    if name == "bharness" {
+        // terminal prompt with check
+        return "<g ${stroke(C_CYAN.clone())}><rect x=\"6\" y=\"10\" width=\"52\" height=\"40\" rx=\"6\"/><path d=\"M14 24 L22 30 L14 36\"/><path d=\"M28 36 L40 36\"/><path d=\"M40 44 L46 50 L58 38\"/></g>"
+    }
+    if name == "bscreen" {
+        // monitor with scanline and hot pixel
+        return "<g ${stroke(C_VIOLET.clone())}><rect x=\"6\" y=\"8\" width=\"52\" height=\"38\" rx=\"5\"/><path d=\"M6 24 L58 24 M6 32 L58 32\" opacity=\"0.45\"/><path d=\"M24 56 L40 56 M32 46 L32 56\"/></g><rect x=\"38\" y=\"14\" width=\"10\" height=\"6\" rx=\"1\" fill=\"#ff5f6d\"/>"
+    }
+    if name == "bweb" {
+        // wireframe globe
+        return "<g ${stroke(C_GREEN.clone())}><circle cx=\"32\" cy=\"32\" r=\"24\"/><ellipse cx=\"32\" cy=\"32\" rx=\"10\" ry=\"24\"/><path d=\"M8 32 L56 32 M12 20 L52 20 M12 44 L52 44\"/></g>"
+    }
+    if name == "btadd" {
+        // split panes
+        return "<g ${stroke(C_AMBER.clone())}><rect x=\"6\" y=\"8\" width=\"52\" height=\"48\" rx=\"5\"/><path d=\"M32 8 L32 56\"/><path d=\"M12 20 L24 20 M12 28 L22 28 M12 36 L24 36\"/><path d=\"M40 20 L52 20 M40 28 L50 28\"/></g>"
+    }
+    if name == "bsvg" {
+        // bezier curve with control handles and nodes
+        return "<g ${stroke(C_CORAL.clone())}><path d=\"M8 48 C 20 10, 44 58, 56 16\"/><circle cx=\"8\" cy=\"48\" r=\"4\" fill=\"#ff5f6d\" stroke=\"none\"/><circle cx=\"56\" cy=\"16\" r=\"4\" fill=\"#ff5f6d\" stroke=\"none\"/><path d=\"M8 48 L22 22 M56 16 L44 44\" stroke-dasharray=\"3 4\" opacity=\"0.6\"/><circle cx=\"22\" cy=\"22\" r=\"3\" fill=\"#5fd7ff\" stroke=\"none\"/><circle cx=\"44\" cy=\"44\" r=\"3\" fill=\"#5fd7ff\" stroke=\"none\"/></g>"
+    }
+    if name == "tadd" {
+        // two overlapping terminal frames
+        return "<g ${stroke(C_CYAN.clone())}><rect x=\"6\" y=\"10\" width=\"38\" height=\"30\" rx=\"4\"/><rect x=\"22\" y=\"24\" width=\"36\" height=\"30\" rx=\"4\" fill=\"#070b10\"/><path d=\"M28 34 L33 38 L28 42\"/><path d=\"M38 42 L48 42\"/></g>"
+    }
+    if name == "graph" {
+        // nodes and edges
+        return "<g ${stroke(C_VIOLET.clone())}><path d=\"M14 46 L30 20 M30 20 L50 30 M50 30 L44 52 M30 20 L14 46\"/><circle cx=\"14\" cy=\"46\" r=\"5\" fill=\"#9d7bff\" stroke=\"none\"/><circle cx=\"30\" cy=\"20\" r=\"5\" fill=\"#46f2a0\" stroke=\"none\"/><circle cx=\"50\" cy=\"30\" r=\"5\" fill=\"#ffb347\" stroke=\"none\"/><circle cx=\"44\" cy=\"52\" r=\"5\" fill=\"#5fd7ff\" stroke=\"none\"/></g>"
+    }
+    if name == "mail" {
+        // envelope
+        return "<g ${stroke(C_AMBER.clone())}><rect x=\"6\" y=\"14\" width=\"52\" height=\"36\" rx=\"5\"/><path d=\"M8 18 L32 36 L56 18\"/></g>"
+    }
+    if name == "passport" {
+        // vCard / passport booklet with photo and lines
+        return "<g ${stroke(C_GREEN.clone())}><rect x=\"10\" y=\"6\" width=\"44\" height=\"52\" rx=\"5\"/><rect x=\"18\" y=\"14\" width=\"14\" height=\"16\" rx=\"2\"/><path d=\"M36 18 L46 18 M36 24 L44 24 M18 38 L46 38 M18 46 L40 46\"/></g>"
+    }
+    if name == "shield" {
+        // shield with check
+        return "<g ${stroke(C_CYAN.clone())}><path d=\"M32 6 L54 14 L54 32 C 54 46, 44 54, 32 58 C 20 54, 10 46, 10 32 L10 14 Z\"/><path d=\"M22 32 L30 40 L44 24\"/></g>"
+    }
+    if name == "chip" {
+        // processor with pins
+        return "<g ${stroke(C_VIOLET.clone())}><rect x=\"16\" y=\"16\" width=\"32\" height=\"32\" rx=\"4\"/><path d=\"M24 16 L24 8 M32 16 L32 8 M40 16 L40 8 M24 56 L24 48 M32 56 L32 48 M40 56 L40 48 M16 24 L8 24 M16 32 L8 32 M16 40 L8 40 M56 24 L48 24 M56 32 L48 32 M56 40 L48 40\"/></g><rect x=\"26\" y=\"26\" width=\"12\" height=\"12\" rx=\"2\" fill=\"#46f2a0\"/>"
+    }
+    if name == "ring" {
+        // io_uring-like ring buffer: two concentric arcs + entries
+        return "<g ${stroke(C_GREEN.clone())}><path d=\"M32 8 A24 24 0 1 1 8 32\"/><path d=\"M32 18 A14 14 0 1 0 18 32\"/><circle cx=\"32\" cy=\"8\" r=\"4\" fill=\"#46f2a0\" stroke=\"none\"/><circle cx=\"18\" cy=\"32\" r=\"4\" fill=\"#ffb347\" stroke=\"none\"/><path d=\"M40 30 L48 30 M40 36 L44 36\"/></g>"
+    }
+    // fallback glyph: diamond
+    "<g ${stroke(C_MUT.clone())}><path d=\"M32 8 L56 32 L32 56 L8 32 Z\"/><circle cx=\"32\" cy=\"32\" r=\"5\" fill=\"#7d92a3\"/></g>"
+}
+
+/// Full standalone icon SVG.
+pub fn icon_svg(name: str, size: u64) -> str {
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"${size}\" height=\"${size}\" role=\"img\" aria-label=\"${esc(name.clone())}\">\n"
+    out.push("<title>${esc(name.clone())}</title>\n")
+    out.push("<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"${C_BG}\"/>\n")
+    out.push("<rect x=\"1.5\" y=\"1.5\" width=\"61\" height=\"61\" rx=\"13\" fill=\"none\" stroke=\"${C_LINE}\" stroke-width=\"3\"/>\n")
+    out.push(icon_body(name))
+    out.push("\n</svg>\n")
+    out
+}
+
+// ---------------------------------------------------------------- banner
+
+fn chip(mut out: str, x: u64, y: u64, text: str, accent: str) {
+    let w: u64 = text.len * 9u64 + 28u64
+    out.push("<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"30\" rx=\"15\" fill=\"${C_PANEL}\" stroke=\"${accent}\" stroke-width=\"1.5\"/>\n")
+    out.push("<text x=\"${x + 14u64}\" y=\"${y + 20u64}\" font-family=\"${MONO}\" font-size=\"14\" fill=\"${accent}\">${esc(text)}</text>\n")
+}
+
+/// 1280x320 neon banner: gradient graphite, grid, accent bar, title, subtitle, tag chips, icon.
+pub fn banner_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, accent: str) -> str {
+    let w: u64 = 1280u64
+    let h: u64 = 320u64
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 320\" width=\"1280\" height=\"320\" role=\"img\" aria-label=\"${esc(title.clone())}\">\n"
+    out.push("<title>${esc(title.clone())}</title>\n")
+    out.push("<defs>\n")
+    out.push("<linearGradient id=\"bg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#070b10\"/><stop offset=\"0.55\" stop-color=\"#0b1520\"/><stop offset=\"1\" stop-color=\"#0d1a24\"/></linearGradient>\n")
+    out.push("<linearGradient id=\"fade\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"${accent}\" stop-opacity=\"0.9\"/><stop offset=\"1\" stop-color=\"${accent}\" stop-opacity=\"0\"/></linearGradient>\n")
+    out.push("<pattern id=\"grid\" width=\"32\" height=\"32\" patternUnits=\"userSpaceOnUse\"><path d=\"M32 0 L0 0 0 32\" fill=\"none\" stroke=\"${C_LINE}\" stroke-width=\"1\" opacity=\"0.55\"/></pattern>\n")
+    out.push("<radialGradient id=\"glow\" cx=\"0.85\" cy=\"0.2\" r=\"0.8\"><stop offset=\"0\" stop-color=\"${accent}\" stop-opacity=\"0.18\"/><stop offset=\"1\" stop-color=\"${accent}\" stop-opacity=\"0\"/></radialGradient>\n")
+    out.push("</defs>\n")
+    out.push("<rect width=\"1280\" height=\"320\" fill=\"url(#bg)\"/>\n")
+    out.push("<rect width=\"1280\" height=\"320\" fill=\"url(#grid)\"/>\n")
+    out.push("<rect width=\"1280\" height=\"320\" fill=\"url(#glow)\"/>\n")
+    out.push("<rect x=\"0\" y=\"0\" width=\"8\" height=\"320\" fill=\"${accent}\"/>\n")
+    out.push("<rect x=\"8\" y=\"300\" width=\"1272\" height=\"2\" fill=\"url(#fade)\"/>\n")
+    // icon on the right
+    out.push("<g transform=\"translate(1060 76) scale(2.6)\">")
+    out.push(icon_body(icon))
+    out.push("</g>\n")
+    out.push("<text x=\"64\" y=\"72\" font-family=\"${MONO}\" font-size=\"13\" letter-spacing=\"3\" fill=\"${C_MUT}\">BLOOD · ZERO DEPS · AGENT TOOLBOX</text>\n")
+    out.push("<text x=\"64\" y=\"156\" font-family=\"${MONO}\" font-size=\"58\" font-weight=\"700\" fill=\"${C_INK}\">${esc(title)}</text>\n")
+    out.push("<text x=\"64\" y=\"200\" font-family=\"${MONO}\" font-size=\"19\" fill=\"${C_MUT}\">${esc(subtitle)}</text>\n")
+    let cx: u64 = 64u64
+    for tag in tags {
+        chip(mut out, cx, 232u64, tag.clone(), accent.clone())
+        cx += tag.len * 9u64 + 28u64 + 12u64
+    }
+    out.push("<text x=\"1216\" y=\"292\" text-anchor=\"end\" font-family=\"${MONO}\" font-size=\"12\" fill=\"${C_MUT}\">${VERSION}</text>\n")
+    out.push("</svg>\n")
+    out
+}
+
+// ---------------------------------------------------------------- chart
+
+fn parse_data(text: str) -> Result<Vec<u64>, Fail> {
+    let vals = Vec.new<u64>()
+    for part in std.text.split(text.clone(), ",") {
+        let p: str = std.text.trim(part.clone())
+        if !p.is_empty() {
+            let parsed: Result<u64, Fail> = try {
+                .Ok(std.num.parse_u64(p.clone())?)
+            } catch {
+                std.Malformed { .. } => .Err(fail_msg("--data expects comma-separated numbers, got '$p'")),
+                std.Overflow { .. } => .Err(fail_msg("--data value '$p' is too large")),
+            }
+            match parsed {
+                .Ok(v) => vals.push(v),
+                .Err(e) => { return .Err(e) }
+            }
+        }
+    }
+    if vals.len() == 0u64 {
+        return .Err(fail_msg("--data is empty"))
+    }
+    .Ok(vals)
+}
+
+/// 720x420 chart (bar or line) over the palette.
+pub fn chart_svg(kind: str, data: Vec<u64>, title: str) -> str {
+    let w: u64 = 720u64
+    let h: u64 = 420u64
+    let left: u64 = 64u64
+    let right: u64 = 32u64
+    let top: u64 = 70u64
+    let bottom: u64 = 56u64
+    let plot_w: u64 = w - left - right
+    let plot_h: u64 = h - top - bottom
+    let maxv: u64 = 1u64
+    for v in data {
+        if v > maxv {
+            maxv = v
+        }
+    }
+    let n: u64 = data.len()
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(title.clone())}\">\n"
+    out.push("<title>${esc(title.clone())}</title>\n")
+    out.push("<rect width=\"${w}\" height=\"${h}\" rx=\"16\" fill=\"${C_BG}\"/>\n")
+    out.push("<rect x=\"1\" y=\"1\" width=\"${w - 2u64}\" height=\"${h - 2u64}\" rx=\"15\" fill=\"none\" stroke=\"${C_LINE}\" stroke-width=\"2\"/>\n")
+    out.push("<text x=\"${left}\" y=\"42\" font-family=\"${MONO}\" font-size=\"20\" font-weight=\"700\" fill=\"${C_INK}\">${esc(title)}</text>\n")
+    // grid + y labels (4 lines)
+    let gi: u64 = 0u64
+    while gi <= 4u64 {
+        let y: u64 = top + (plot_h * gi) / 4u64
+        let val: u64 = maxv - (maxv * gi) / 4u64
+        out.push("<path d=\"M${left} ${y} L${w - right} ${y}\" stroke=\"${C_LINE}\" stroke-width=\"1\"/>\n")
+        out.push("<text x=\"${left - 10u64}\" y=\"${y + 4u64}\" text-anchor=\"end\" font-family=\"${MONO}\" font-size=\"11\" fill=\"${C_MUT}\">${val}</text>\n")
+        gi += 1u64
+    }
+    let colors: Vec<str> = [C_GREEN.clone(), C_CYAN.clone(), C_AMBER.clone(), C_VIOLET.clone(), C_CORAL.clone()].to_vec()
+    if kind == "line" {
+        let pts = ""
+        let i: u64 = 0u64
+        while i < n {
+            let x: u64 = left + (plot_w * i) / (if n > 1u64 { n - 1u64 } else { 1u64 })
+            let y: u64 = top + plot_h - (plot_h * data[i]) / maxv
+            if i > 0u64 {
+                pts.push(" ")
+            }
+            pts.push("${x},${y}")
+            i += 1u64
+        }
+        out.push("<polyline points=\"${pts}\" fill=\"none\" stroke=\"${C_GREEN}\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>\n")
+        i = 0u64
+        while i < n {
+            let x: u64 = left + (plot_w * i) / (if n > 1u64 { n - 1u64 } else { 1u64 })
+            let y: u64 = top + plot_h - (plot_h * data[i]) / maxv
+            out.push("<circle cx=\"${x}\" cy=\"${y}\" r=\"5\" fill=\"${C_BG}\" stroke=\"${C_GREEN}\" stroke-width=\"3\"/>\n")
+            out.push("<text x=\"${x}\" y=\"${y - 12u64}\" text-anchor=\"middle\" font-family=\"${MONO}\" font-size=\"12\" fill=\"${C_INK}\">${data[i]}</text>\n")
+            i += 1u64
+        }
+    } else {
+        let slot: u64 = plot_w / n
+        let bar_w: u64 = if slot > 16u64 { slot - 14u64 } else { 8u64 }
+        let i: u64 = 0u64
+        while i < n {
+            let bh: u64 = (plot_h * data[i]) / maxv
+            let x: u64 = left + slot * i + (slot - bar_w) / 2u64
+            let y: u64 = top + plot_h - bh
+            let ci: u64 = i % 5u64
+            out.push("<rect x=\"${x}\" y=\"${y}\" width=\"${bar_w}\" height=\"${bh}\" rx=\"4\" fill=\"${colors[ci]}\"/>\n")
+            out.push("<text x=\"${x + bar_w / 2u64}\" y=\"${y - 8u64}\" text-anchor=\"middle\" font-family=\"${MONO}\" font-size=\"12\" fill=\"${C_INK}\">${data[i]}</text>\n")
+            i += 1u64
+        }
+    }
+    out.push("<path d=\"M${left} ${top + plot_h} L${w - right} ${top + plot_h}\" stroke=\"${C_MUT}\" stroke-width=\"2\"/>\n")
+    out.push("</svg>\n")
+    out
+}
+
+// ---------------------------------------------------------------- badge
+
+/// Pill badge: dark label cell + colored value cell.
+pub fn badge_svg(label: str, value: str, color: str) -> str {
+    let lw: u64 = label.len * 8u64 + 20u64
+    let vw: u64 = value.len * 8u64 + 20u64
+    let w: u64 = lw + vw
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} 28\" width=\"${w}\" height=\"28\" role=\"img\" aria-label=\"${esc(label.clone())}: ${esc(value.clone())}\">\n"
+    out.push("<rect width=\"${w}\" height=\"28\" rx=\"6\" fill=\"${C_PANEL}\"/>\n")
+    out.push("<path d=\"M${lw} 0 L${w - 6u64} 0 Q${w} 0 ${w} 6 L${w} 22 Q${w} 28 ${w - 6u64} 28 L${lw} 28 Z\" fill=\"${color}\"/>\n")
+    out.push("<rect x=\"0.5\" y=\"0.5\" width=\"${w - 1u64}\" height=\"27\" rx=\"5.5\" fill=\"none\" stroke=\"${C_LINE}\" stroke-width=\"1\"/>\n")
+    out.push("<text x=\"${lw / 2u64}\" y=\"19\" text-anchor=\"middle\" font-family=\"${MONO}\" font-size=\"13\" fill=\"${C_INK}\">${esc(label)}</text>\n")
+    out.push("<text x=\"${lw + vw / 2u64}\" y=\"19\" text-anchor=\"middle\" font-family=\"${MONO}\" font-size=\"13\" font-weight=\"700\" fill=\"#070b10\">${esc(value)}</text>\n")
+    out.push("</svg>\n")
+    out
+}
+
+// ---------------------------------------------------------------- CLI
+
+struct Opts {
+    cmd: str,
+    name: str,
+    title: str,
+    subtitle: str,
+    tags: Vec<str>,
+    icon: str,
+    accent: str,
+    kind: str,
+    data: str,
+    label: str,
+    value: str,
+    color: str,
+    size: u64,
+    out: str,
+}
+
+fn default_opts() -> Opts {
+    Opts {
+        cmd: "",
+        name: "",
+        title: "",
+        subtitle: "",
+        tags: Vec.new<str>(),
+        icon: "bsvg".clone(),
+        accent: C_GREEN.clone(),
+        kind: "bar".clone(),
+        data: "",
+        label: "".clone(),
+        value: "".clone(),
+        color: C_GREEN.clone(),
+        size: 128u64,
+        out: "".clone(),
+    }
+}
+
+fn split_tags(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for p in std.text.split(s.clone(), ",") {
+        let t: str = std.text.trim(p.clone())
+        if !t.is_empty() {
+            out.push(t)
+        }
+    }
+    out
+}
+
+fn parse_args(args: Vec<str>) -> Result<Opts, Fail> {
+    let o = default_opts()
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a: str = args[i].clone()
+        if a == "--title" || a == "--subtitle" || a == "--tag" || a == "--icon" || a == "--accent" || a == "--data" || a == "--type" || a == "--label" || a == "--value" || a == "--color" || a == "--size" || a == "-o" {
+            if i + 1 >= args.len() {
+                return .Err(fail_msg("$a needs a value"))
+            }
+            let v: str = args[i + 1].clone()
+            if a == "--title" {
+                o.title = v
+            } else if a == "--subtitle" {
+                o.subtitle = v
+            } else if a == "--tag" {
+                o.tags = split_tags(v)
+            } else if a == "--icon" {
+                o.icon = v
+            } else if a == "--accent" {
+                o.accent = v
+            } else if a == "--data" {
+                o.data = v
+            } else if a == "--type" {
+                o.kind = v
+            } else if a == "--label" {
+                o.label = v
+            } else if a == "--value" {
+                o.value = v
+            } else if a == "--color" {
+                o.color = v
+            } else if a == "-o" {
+                o.out = v
+            } else {
+                let parsed: Result<u64, Fail> = try {
+                    .Ok(std.num.parse_u64(v.clone())?)
+                } catch {
+                    std.Malformed { .. } => .Err(fail_msg("--size expects a number")),
+                    std.Overflow { .. } => .Err(fail_msg("--size is too large")),
+                }
+                match parsed {
+                    .Ok(n) => { o.size = n }
+                    .Err(e) => { return .Err(e) }
+                }
+            }
+            i += 2
+        } else if o.cmd.is_empty() {
+            o.cmd = a.clone()
+            i += 1
+        } else if o.name.is_empty() {
+            o.name = a.clone()
+            i += 1
+        } else {
+            return .Err(fail_msg("unexpected argument '$a'"))
+        }
+    }
+    .Ok(o)
+}
+
+fn emit(text: str) -> u8 needs { std.sys.Stdio } {
+    if text.is_empty() {
+        return 0u8
+    }
+    try {
+        std.sys.Stdio.write_out(text)?
+        0u8
+    } catch {
+        std.sys.IoError { .. } => 1u8,
+    }
+}
+
+fn write_out(path: str, svg: str) -> Result<str, Fail> needs { std.sys.Fs } {
+    if path.is_empty() {
+        return .Err(fail_msg("missing -o FILE"))
+    }
+    let bytes: [u8] = svg
+    let n: u64 = svg.len()
+    let wr: Result<(), Fail> = try {
+        std.sys.Fs.write_atomic(path.clone(), bytes)?
+        .Ok(())
+    } catch {
+        std.sys.IoError { .. } => .Err(fail_msg("cannot write $path")),
+    }
+    match wr {
+        .Ok(_) => .Ok("wrote ${path} (${n} bytes SVG)\n"),
+        .Err(e) => .Err(e),
+    }
+}
+
+fn palette_text() -> str {
+    "palette\n  bg     ${C_BG}\n  panel  ${C_PANEL}\n  line   ${C_LINE}\n  ink    ${C_INK}\n  muted  ${C_MUT}\n  green  ${C_GREEN}\n  amber  ${C_AMBER}\n  cyan   ${C_CYAN}\n  coral  ${C_CORAL}\n  violet ${C_VIOLET}\n"
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        let args: Vec<str> = std.os.args()
+        let o: Opts = match parse_args(args) {
+            .Ok(v) => v,
+            .Err(e) => {
+                std.sys.Stdio.eprintln("bsvg: ${e.message}")
+                return 2u8
+            }
+        }
+        if o.cmd == "help" || o.cmd == "--help" || o.cmd == "-h" {
+            return emit(USAGE)
+        }
+        if o.cmd == "--version" || o.cmd == "-V" {
+            return emit("bsvg ${VERSION}\n")
+        }
+        if o.cmd == "palette" {
+            return emit(palette_text())
+        }
+        if o.cmd == "icons" {
+            return emit("${std.text.join(icon_names(), " ")}\n")
+        }
+        if o.cmd.is_empty() {
+            std.sys.Stdio.eprintln(USAGE)
+            return 2u8
+        }
+        let res: Result<str, Fail> = if o.cmd == "icon" {
+            if o.name.is_empty() {
+                .Err(fail_msg("icon needs a NAME (try: bsvg icons)"))
+            } else {
+                write_out(o.out.clone(), icon_svg(o.name.clone(), o.size))
+            }
+        } else if o.cmd == "banner" {
+            if o.title.is_empty() {
+                .Err(fail_msg("banner needs --title"))
+            } else {
+                write_out(o.out.clone(), banner_svg(o.title.clone(), o.subtitle.clone(), o.tags.clone(), o.icon.clone(), o.accent.clone()))
+            }
+        } else if o.cmd == "chart" {
+            if o.data.is_empty() {
+                .Err(fail_msg("chart needs --data 1,2,3"))
+            } else {
+                match parse_data(o.data.clone()) {
+                    .Ok(vals) => write_out(o.out.clone(), chart_svg(o.kind.clone(), vals, o.title.clone())),
+                    .Err(e) => .Err(e),
+                }
+            }
+        } else if o.cmd == "badge" {
+            if o.label.is_empty() || o.value.is_empty() {
+                .Err(fail_msg("badge needs --label and --value"))
+            } else {
+                write_out(o.out.clone(), badge_svg(o.label.clone(), o.value.clone(), o.color.clone()))
+            }
+        } else {
+            .Err(fail_msg("unknown command '${o.cmd}' (try: bsvg help)"))
+        }
+        match res {
+            .Ok(text) => emit(text),
+            .Err(e) => {
+                std.sys.Stdio.eprintln("bsvg: ${e.message}")
+                1u8
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+test "esc escapes XML special characters" {
+    assert esc("<a & \"b\" 'c'>") == "&lt;a &amp; &quot;b&quot; &#39;c&#39;&gt;"
+}
+
+test "every icon is a non-empty glyph group and unknown names fall back" {
+    for name in icon_names() {
+        let body: str = icon_body(name.clone())
+        assert body.len() > 20u64
+        assert std.text.contains(body, "<")
+    }
+    assert std.text.contains(icon_body("nope".clone()), "M32 8")
+}
+
+test "icon_svg is a standalone 64x64 SVG with the glyph inside" {
+    let s: str = icon_svg("bmuse".clone(), 96u64)
+    assert std.text.starts_with(s.clone(), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"96\" height=\"96\"")
+    assert std.text.contains(s.clone(), "<rect width=\"64\" height=\"64\" rx=\"14\"")
+    assert std.text.contains(s.clone(), "M6 22 L32 8 L58 22 Z")
+    assert std.text.ends_with(s.clone(), "</svg>\n")
+}
+
+test "banner_svg carries title, subtitle, tags and the icon" {
+    let s: str = banner_svg("agent-sidecar".clone(), "one binary, three backends".clone(), ["mcp".clone(), "cdp".clone()].to_vec(), "agent-sidecar".clone(), C_GREEN.clone())
+    assert std.text.contains(s.clone(), ">agent-sidecar</text>")
+    assert std.text.contains(s.clone(), "one binary, three backends")
+    assert std.text.contains(s.clone(), ">mcp</text>")
+    assert std.text.contains(s.clone(), ">cdp</text>")
+    assert std.text.contains(s.clone(), "translate(1060 76)")
+    assert std.text.contains(s.clone(), "M32 6 L55 19")
+}
+
+test "chart_svg scales bars and lines to the data maximum" {
+    let bar: str = chart_svg("bar".clone(), [10u64, 20u64, 5u64].to_vec(), "demo".clone())
+    assert std.text.contains(bar.clone(), ">demo</text>")
+    assert std.text.contains(bar.clone(), "<rect x=\"")
+    // the 20 bar reaches the full plot height (420-70-56 = 294)
+    assert std.text.contains(bar.clone(), "height=\"294\"")
+    let line: str = chart_svg("line".clone(), [3u64, 6u64].to_vec(), "trend".clone())
+    assert std.text.contains(line.clone(), "<polyline points=\"")
+    assert std.text.contains(line.clone(), "<circle cx=\"")
+}
+
+test "badge_svg sizes the pill from label and value" {
+    let s: str = badge_svg("blood".clone(), "0.0.28".clone(), C_GREEN.clone())
+    // 5*8+20 = 60, 6*8+20 = 68 -> width 128
+    assert std.text.contains(s.clone(), "width=\"128\" height=\"28\"")
+    assert std.text.contains(s.clone(), ">blood</text>")
+    assert std.text.contains(s.clone(), ">0.0.28</text>")
+}
+
+test "parse_data rejects non-numbers" {
+    match parse_data("1,x,3".clone()) {
+        .Ok(_) => assert false,
+        .Err(e) => assert std.text.contains(e.message, "comma-separated numbers"),
+    }
+    match parse_data("".clone()) {
+        .Ok(_) => assert false,
+        .Err(e) => assert std.text.contains(e.message, "empty"),
+    }
+    let vals: Vec<u64> = parse_data(" 4, 8 ,12 ".clone())?
+    assert vals.len() == 3u64
+    assert vals[2] == 12u64
+}
