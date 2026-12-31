@@ -229,7 +229,7 @@ pub fn deck_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, accent: st
         chip(mut out, cx, 384u64, tag.clone(), accent.clone())
         cx += measure(tag.clone(), 14u64, false) + 28u64 + 12u64
     }
-    out.push("<g transform=\"translate(940 420) scale(3.1)\">")
+    out.push("<g transform=\"translate(931 216) scale(3.1)\">")
     out.push(icon_body(icon))
     out.push("</g>\n")
     out.push("<rect width=\"1200\" height=\"630\" filter=\"url(#dnoise)\" opacity=\"0.035\"/>\n")
@@ -479,7 +479,7 @@ pub fn social_svg(title: str, subtitle: str, tags: Vec<str>, icon: str, accent: 
     out.push("<rect x=\"10\" y=\"634\" width=\"1270\" height=\"3\" fill=\"url(#sfade)\"/>\n")
     out.push("<path d=\"M1280 0 L1280 150 L1130 0 Z\" fill=\"${accent}\" opacity=\"0.16\"/>\n")
     out.push("<rect x=\"1096\" y=\"104\" width=\"132\" height=\"132\" rx=\"30\" fill=\"${C_PANEL}\" stroke=\"${C_LINE}\" stroke-width=\"1.5\"/>\n")
-    out.push("<g transform=\"translate(1116 124) scale(1.75)\">")
+    out.push("<g transform=\"translate(1106 114) scale(1.75)\">")
     out.push(icon_body(icon))
     out.push("</g>\n")
     out.push("<text x=\"72\" y=\"96\" font-family=\"${MONO}\" font-size=\"16\" letter-spacing=\"4\" fill=\"${C_MUT}\">BLOOD · ZERO DEPS · AGENT TOOLBOX</text>\n")
