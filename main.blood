@@ -3,7 +3,7 @@
 /// deterministic output (no clock, no random).
 namespace bsvg
 
-const VERSION: str = "0.9.0"
+const VERSION: str = "0.9.1"
 
 // Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
 const C_BG: str = "#070b10"
@@ -97,7 +97,7 @@ Every drawing command accepts --font "Family, fallback" (any font stack) or --fo
 
 Numbers in --data may be negative and have up to two decimals; ';' separates series.
 Animations are CSS/SMIL; --static drops them for viewers that strip animation.
-Icons: agent-sidecar bmuse bharness bscreen bweb btadd bsvg tadd graph mail passport shield chip ring buring bsup bstudio bolt radar cube
+Icons: agent-sidecar apass bgraph bharness bmail bmuse bscreen bstudio bsup bsvg btadd buring bweb tadd stepcore capsulecraft obeya brev eikon nosi sanguis mbscada graph mail passport shield chip ring bolt radar cube
 """
 
 @derive(std.Eq)
