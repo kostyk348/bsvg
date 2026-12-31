@@ -93,7 +93,7 @@ RC=0
 grep -q 'icon needs a NAME' "$TMP/err2" || fail "icon error: $(cat "$TMP/err2")"
 
 echo "[7] v0.3.0 generators: sparkline, bars, heatmap, flow, deck"
-"$BIN" icons | wc -w | grep -qx 20 || fail "icons count: $("$BIN" icons | wc -w)"
+"$BIN" icons | wc -w | grep -qx 30 || fail "icons count: $("$BIN" icons | wc -w)"
 "$BIN" sparkline --data "1,4,2,5,3" --color "#ffb347" -o "$TMP/spark.svg" | grep -q 'wrote' || fail "sparkline"
 grep -q '<polyline points=' "$TMP/spark.svg" || fail "sparkline polyline"
 grep -q 'stroke="#ffb347"' "$TMP/spark.svg" || fail "sparkline color"

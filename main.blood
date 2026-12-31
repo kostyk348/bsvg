@@ -3,7 +3,7 @@
 /// deterministic output (no clock, no random).
 namespace bsvg
 
-const VERSION: str = "0.7.2"
+const VERSION: str = "0.9.0"
 
 // Palette: deep graphite, phosphor green, amber, ice cyan, coral, violet.
 const C_BG: str = "#070b10"
@@ -237,7 +237,7 @@ pub fn fmt_scaled(v: i64) -> str {
 
 /// Icon names (the glyph set is closed and deterministic).
 pub fn icon_names() -> Vec<str> {
-    ["agent-sidecar".clone(), "bmuse".clone(), "bharness".clone(), "bscreen".clone(), "bweb".clone(), "btadd".clone(), "bsvg".clone(), "tadd".clone(), "graph".clone(), "mail".clone(), "passport".clone(), "shield".clone(), "chip".clone(), "ring".clone(), "buring".clone(), "bsup".clone(), "bstudio".clone(), "bolt".clone(), "radar".clone(), "cube".clone()].to_vec()
+    ["agent-sidecar".clone(), "apass".clone(), "bgraph".clone(), "bharness".clone(), "bmail".clone(), "bmuse".clone(), "bscreen".clone(), "bstudio".clone(), "bsup".clone(), "bsvg".clone(), "btadd".clone(), "buring".clone(), "bweb".clone(), "tadd".clone(), "stepcore".clone(), "capsulecraft".clone(), "obeya".clone(), "brev".clone(), "eikon".clone(), "nosi".clone(), "sanguis".clone(), "graph".clone(), "mail".clone(), "passport".clone(), "shield".clone(), "chip".clone(), "ring".clone(), "bolt".clone(), "radar".clone(), "cube".clone()].to_vec()
 }
 
 fn stroke(color: str) -> str {
@@ -248,6 +248,14 @@ fn stroke(color: str) -> str {
 /// Clean geometric glyphs: uniform 2.6px stroke, round caps, one accent colour per icon and a
 /// single solid focal dot. No gradients, noise or ornaments inside the glyph.
 pub fn icon_body(name: str) -> str {
+    let art0: str = art_glyph(name.clone())
+    if !art0.is_empty() {
+        return art0
+    }
+    let art: str = icon_art(name.clone())
+    if !art.is_empty() {
+        return art
+    }
     if name == "agent-sidecar" {
         return "<g ${stroke(C_GREEN.clone())}><path d=\"M32 9 L52 20.5 V43.5 L32 55 L12 43.5 V20.5 Z\"/><path d=\"M32 32 V15 M32 32 L46 40 M32 32 L18 40\" opacity=\"0.7\"/><circle cx=\"32\" cy=\"32\" r=\"4.5\" fill=\"#46f2a0\" stroke=\"none\"/><circle cx=\"32\" cy=\"15\" r=\"2.5\" fill=\"#5fd7ff\" stroke=\"none\"/><circle cx=\"46\" cy=\"40\" r=\"2.5\" fill=\"#5fd7ff\" stroke=\"none\"/><circle cx=\"18\" cy=\"40\" r=\"2.5\" fill=\"#5fd7ff\" stroke=\"none\"/></g>"
     }
@@ -314,6 +322,20 @@ pub fn icon_body(name: str) -> str {
 /// Full standalone icon SVG: flat panel tile with a hairline border and the glyph on top.
 /// Animated only when asked (a slow breathe on the glyph).
 pub fn icon_svg(name: str, size: u64, animate: bool) -> str {
+    let art: str = art_glyph(name.clone())
+    if !art.is_empty() {
+        let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"${size}\" height=\"${size}\" role=\"img\" aria-label=\"${esc(name.clone())}\">\n"
+        out.push("<title>${esc(name.clone())}</title>\n")
+        if animate {
+            out.push("<style>${ANIM_CSS}</style>\n")
+            out.push("<g style=\"animation:breathe 3.2s ease-in-out infinite\">")
+        } else {
+            out.push("<g>")
+        }
+        out.push(art)
+        out.push("</g>\n</svg>\n")
+        return out
+    }
     let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"${size}\" height=\"${size}\" role=\"img\" aria-label=\"${esc(name.clone())}\">\n"
     out.push("<title>${esc(name.clone())}</title>\n")
     if animate {
@@ -1205,6 +1227,22 @@ test "badge_svg leaves room for uppercase letter-spaced labels before the divide
     let w: u64 = lw + 12u64 + val_w + 28u64
     assert std.text.contains(a.clone(), "width=\"${w}\" height=\"32\"")
     assert std.text.contains(a.clone(), "x=\"${lw + 12u64}\"")
+}
+
+test "bespoke repo glyphs exist for every repository and stay distinct" {
+    let repos: Vec<str> = ["agent-sidecar".clone(), "apass".clone(), "bgraph".clone(), "bharness".clone(), "bmail".clone(), "bmuse".clone(), "bscreen".clone(), "bstudio".clone(), "bsup".clone(), "bsvg".clone(), "btadd".clone(), "buring".clone(), "bweb".clone(), "tadd".clone(), "stepcore".clone(), "capsulecraft".clone(), "obeya".clone(), "brev".clone(), "eikon".clone(), "nosi".clone(), "sanguis".clone()].to_vec()
+    for r in repos.clone() {
+        let g: str = icon_art(r.clone())
+        assert g.len() > 150u64
+        let seen: u64 = 0u64
+        for other in repos.clone() {
+            if other != r && icon_art(other.clone()) == g {
+                seen += 1u64
+            }
+        }
+        assert seen == 0u64
+    }
+    assert icon_art("nope".clone()) == ""
 }
 
 test "rig_badge_svg leaves a gap between divider and value" {
