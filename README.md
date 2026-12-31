@@ -1,8 +1,8 @@
 # bsvg
 
-**SVG generator in Blood: neon banners, geometric icons, bar/line charts and badge pills — zero dependencies, deterministic output.**
+**SVG generator in Blood: animated neon banners, geometric icons, multi-series charts, badges, typing terminal cards, waveforms and progress rings — zero dependencies, deterministic output.**
 
-`bsvg` is a single native binary (Blood 0.0.28, `std` only) that writes standalone SVG files from the command line. Its palette is a deliberate non-slop set: deep graphite `#070b10`, phosphor green `#46f2a0`, amber `#ffb347`, ice cyan `#5fd7ff`, coral `#ff5f6d`, violet `#9d7bff` on ink `#e8f1f2` — monospace type, grid and glow, no gradients-for-the-sake-of-gradients.
+`bsvg` is a single native binary (Blood 0.0.28, `std` only). Palette: deep graphite `#070b10`, panel `#0d141c`, line `#1c2a38`, ink `#e8f1f2`, muted `#7d92a3`, phosphor green `#46f2a0`, amber `#ffb347`, ice cyan `#5fd7ff`, coral `#ff5f6d`, violet `#9d7bff` — monospace type, grid, glow and scanlines, no filler gradients.
 
 ## Build and run
 
@@ -11,80 +11,90 @@ blood check .
 blood test
 blood build bsvg.main -o target/bsvg
 
-bsvg icon NAME -o FILE [--size N]                 # 64x64 viewBox glyph, scaled
-bsvg icons                                        # list icon names
-bsvg banner --title T [--subtitle S] [--tag A,B] [--icon NAME] [--accent #hex] -o FILE
-bsvg chart --data 1,2,3 [--type bar|line] [--title T] -o FILE
-bsvg badge --label TEXT --value TEXT [--color #hex] -o FILE
+bsvg icon NAME -o FILE [--size N] [--animate]
+bsvg icons
+bsvg banner --title T [--subtitle S] [--tag A,B] [--icon NAME] [--accent #hex] [--static] -o FILE
+bsvg chart --data "1,2,3" | "1,2;3,4" [--type bar|line] [--title T] [--static] -o FILE
+bsvg badge --label TEXT --value TEXT [--color #hex] [--icon NAME] -o FILE
+bsvg terminal --title T [--lines "cmd;out;cmd;out"] [--accent #hex] [--static] -o FILE
+bsvg wave --bars 48 [--color #hex] [--static] -o FILE
+bsvg ring --value 73 [--label TEXT] [--color #hex] [--static] -o FILE
+bsvg measure --text TEXT [--size N]
 bsvg palette
 bsvg help | --version
 ```
 
 Icons: `agent-sidecar bmuse bharness bscreen bweb btadd bsvg tadd graph mail passport shield chip ring`.
 
+### What each generator does
+
+| Generator | Output |
+| --- | --- |
+| `icon` | 64×64 viewBox glyph on a rounded graphite tile; `--animate` adds a pulse (`@keyframes`) |
+| `banner` | 1280×320: gradient + 32px grid + radial glow + `feGaussianBlur`/`feTurbulence` filters, **animated scanline and blinking cursor**, accent bar, title auto-shrunk to fit the 900px band, subtitle, tag chips measured from text, icon 2.6×, version stamp. `--static` drops all animation |
+| `chart` | 760×440: **multi-series** (`--data "1,2;3,4"`), **negative and decimal values** (`-2.5, 0.07`), grouped bars or lines with legend, 4 y-grid lines, zero line, `grow`/`draw` animations |
+| `badge` | pill sized from measured text, optional icon (`--icon chip`), dark label cell + colored value cell |
+| `terminal` | 760×360 terminal window with title bar and traffic dots; prompt/output lines **type out** via SMIL `<animate attributeName="width">` inside `clipPath`, blinking block cursor |
+| `wave` | 760×200 deterministic waveform bars with glow filter and a drifting scan column |
+| `ring` | 260×260 progress ring, percentage and label, animated `stroke-dasharray` sweep, glow |
+| `measure` | prints the estimated advance width of a string at a font size (ASCII 0.60em, Cyrillic 0.68em, CJK 1.00em, bold +4%) |
+
 ### Real output
 
 ```sh
-$ bsvg icons
-agent-sidecar bmuse bharness bscreen bweb btadd bsvg tadd graph mail passport shield chip ring
+$ bsvg measure --text "привет, world" --size 16
+132
 
-$ bsvg icon bmuse -o docs/icon.svg --size 96
-wrote docs/icon.svg (581 bytes SVG)
-
-$ bsvg banner --title "agent-sidecar" --subtitle "one binary, three backends" \
+$ bsvg banner --title "agent-sidecar" --subtitle "one binary, three backends · 27 MCP tools" \
     --tag "mcp,cdp,blood" --icon agent-sidecar -o docs/banner.svg
-wrote docs/banner.svg (3043 bytes SVG)
+wrote docs/banner.svg (4420 bytes SVG)
 
-$ bsvg chart --type bar --data 12,30,18,45,22 --title "tokens/s" -o bar.svg
-wrote bar.svg (2663 bytes SVG)
+$ bsvg chart --data "-2.5,1,3.5,8; 4,2,-1,3" --title "mixed series" -o chart.svg
+wrote chart.svg (3996 bytes SVG)
 
-$ bsvg badge --label blood --value 0.0.28 --color '#46f2a0' -o docs/badge-blood.svg
-wrote docs/badge-blood.svg (694 bytes SVG)
+$ bsvg terminal --title "agent-sidecar demo" \
+    --lines "bsvg --version;bsvg 0.2.0;bsvg banner --title demo -o demo.svg;wrote demo.svg (3043 bytes SVG)" \
+    -o docs/demo.svg
+wrote docs/demo.svg (3251 bytes SVG)
 
-$ bsvg palette
-palette
-  bg     #070b10
-  panel  #0d141c
-  line   #1c2a38
-  ink    #e8f1f2
-  muted  #7d92a3
-  green  #46f2a0
-  amber  #ffb347
-  cyan   #5fd7ff
-  coral  #ff5f6d
-  violet #9d7bff
+$ bsvg ring --value 73 --label "context used" --color '#5fd7ff' -o ring.svg
+wrote ring.svg (1744 bytes SVG)
+
+$ bsvg wave --bars 64 -o wave.svg
+wrote wave.svg (6666 bytes SVG)
 ```
 
-The same `bsvg` generated the banners, icons and badges of this toolbox's repositories (agent-sidecar, bmuse, bharness, bscreen, bweb, btadd, bsvg) — see `docs/` in each repo.
+Every file validates with `xmllint --noout` (checked in `scripts/smoke.sh`) and two runs produce byte-identical output (no clock, no random).
+
+The same `bsvg` generated `docs/icon.svg`, `docs/banner.svg`, `docs/badge-*.svg` and `docs/demo.svg` for all toolbox repositories (agent-sidecar, bmuse, bharness, bscreen, bweb, btadd, bsvg) — see `scripts/decorate.sh`.
 
 ## How it works
 
 ```
 bsvg (one binary, std only)
-  ├─ esc()          XML escaping (& < > " ')
-  ├─ icon_body()    14 hand-written geometric glyphs on a 64x64 viewBox (hex hub, pediment,
-  │                 terminal+check, monitor+scanline, globe, split panes, bezier, ...)
-  ├─ icon_svg()     standalone icon: rounded graphite tile, border, glyph
-  ├─ banner_svg()   1280x320: gradient bg, 32px grid pattern, radial glow, accent bar,
-  │                 title/subtitle in mono, tag chips, icon scaled 2.6x on the right
-  ├─ chart_svg()    720x420: 4 grid lines with y labels, bars cycled over 5 palette colors
-  │                 or a polyline with point markers, values labelled
-  └─ badge_svg()    pill sized from text length (8px/char + 20), dark label + colored value
+  ├─ measure()      byte-level width estimate (ASCII / Cyrillic / CJK, bold factor)
+  ├─ parse_scaled() fixed-point x100 parser + fmt_scaled(): signed decimals, no floats
+  ├─ icon_body()    14 hand-written geometric glyphs on a 64x64 viewBox
+  ├─ banner_svg()   gradient, grid pattern, glow + noise filters, animated scan/cursor, measured chips
+  ├─ chart_svg()    multi-series geometry: min/max incl. 0, y_px(), legend, bars or polylines
+  ├─ badge_svg()    measured pill with optional icon
+  ├─ terminal_svg() clipPath + SMIL width animation per line, staggered begin, blinking cursor
+  ├─ wave_svg()     deterministic bars (modular harmonics), glow filter, drifting column
+  └─ ring_svg()     circumference 603.2 -> tenths, animated stroke-dasharray, glow
 ```
-
-Everything is string-built SVG with numbers formatted from `u64` arithmetic; there is no clock and no random source, so two runs produce byte-identical files (checked by `scripts/smoke.sh`).
 
 ## Limits and boundaries
 
-- The output is static SVG: no animation (SMIL/CSS keyframes), no filters other than gradients, no text measurement (widths are estimated from character counts, so very long labels can clip).
-- Fonts are declared as `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`; rendering depends on the viewer's monospace font.
-- Charts support only one series; `--data` is comma-separated non-negative integers (no floats, no negative values, no axis labels besides 0..max in quarters).
-- `banner` text is Russian/UTF-8-safe for `esc()`, but chip widths assume ~9px per character (Cyrillic renders slightly wider in some fonts).
-- 7 unit tests (`blood test`) + `scripts/smoke.sh` (palette, all 14 icons, banner determinism, bar/line charts, badge, error paths; validates with `xmllint` when installed).
+- Animations are CSS `@keyframes` and SMIL `<animate>` inside the SVG. They run in browsers (including `<img src="*.svg">`), but some renderers and SVG sanitizers strip them — use `--static` for guaranteed static output. A static renderer that ignores `<animate>` still shows the final state because the base attributes hold the end values (terminal lines have full clip width).
+- Text width is still an estimate (`bsvg measure`), not glyph metrics: monospace fonts render close to it, proportional fallbacks can overflow. Chips, badges and banner titles use the estimate; the banner shrinks its title down to 24px to fit.
+- Charts: one y-axis, up to five series colors cycling, up to two decimal places (fixed-point hundredths — no floats), no x-axis labels, no tooltips; `--data` values per series must be equal length.
+- Filters are limited to `feGaussianBlur`, `feTurbulence`/`feColorMatrix` noise and `feMerge`; no SVG masks other than `clipPath`.
+- Fonts are declared as `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`.
+- 11 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 14 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, error paths, `xmllint`).
 
 ## Provenance
 
-Built for the Blood toolbox of this workspace: every repository banner, icon and badge is generated by `bsvg` itself — one Blood binary instead of hand-drawn SVGs or an external generator.
+Built for the Blood toolbox of this workspace: every repository banner, icon, badge and terminal demo is generated by `bsvg` itself — one Blood binary instead of hand-drawn SVGs or an external generator.
 
 ## License
 
