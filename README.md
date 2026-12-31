@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/banner.svg" alt="bsvg" width="100%"></p>
 
-<p align="center"><img src="docs/badge-blood.svg" alt="Blood 0.0.28"> <img src="docs/badge-version.svg" alt="version 0.4.0"> <img src="docs/badge-license.svg" alt="MIT"> <img src="docs/badge-deps.svg" alt="std only"> <img src="docs/badge-tests.svg" alt="tests green"></p>
+<p align="center"><img src="docs/badge-blood.svg" alt="Blood 0.0.28"> <img src="docs/badge-version.svg" alt="version 0.5.0"> <img src="docs/badge-license.svg" alt="MIT"> <img src="docs/badge-deps.svg" alt="std only"> <img src="docs/badge-tests.svg" alt="tests green"></p>
 
 # bsvg
 
@@ -98,7 +98,14 @@ bsvg (one binary, std only)
 - Fonts are declared as `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`.
 - 17 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 20 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, sparkline, labeled bars, heatmap, flow, deck, error paths, `xmllint`).
 
-## What's new in 0.4.0
+## What's new in 0.5.0
+
+Redesigned icons and banner — no slop:
+
+- **Icons**: flat panel tile with a hairline border and a clean geometric glyph: uniform 2.6px stroke, round caps, one accent colour, a single solid focal dot, geometry on the 64px grid. The halo, grid, sheen, corner ticks, glow filter and blinking dots are gone; `--animate` adds a slow `breathe` (opacity 0.82↔1.0) instead of a pulsing glow. All 20 glyphs were redrawn (`agent-sidecar bmuse bharness bscreen bweb btadd bsvg tadd graph mail passport shield chip ring buring bsup bstudio bolt radar cube`).
+- **Banner**: flat graphite with a fine 40px grid, accent rail and hairline fade, title with blinking cursor, subtitle, measured chips, and the glyph in a bordered 112px tile. The noise filter (`feTurbulence`), blur blob and scanline are gone; the output is smaller and renders identically everywhere.
+
+## What was new in 0.4.0
 
 - **Icons, cooler**: every icon now gets a radial halo, faint grid, diagonal sheen, corner ticks, a glow filter on the glyph and two blinking status dots (animated); glyphs for `bsvg`, `graph`, `mail`, `passport`, `buring` and `bsup` were redrawn with more detail.
 - **One banner per repo**: `decorate.sh` now emits a single `docs/banner.svg` per repository (the separate deck is no longer embedded in README headers).
