@@ -1,0 +1,1141 @@
+/// editorial.blood — RIG editorial profile art (v0.10.0).
+/// Same visual language as rig-banner / rig-badge (Signalis / Dead Space): steel plates, rivets,
+/// hazard stripes, bone stencil type, signal traces — scaled up to an editorial GitHub profile:
+/// hero with an orbital hub, numbered section strips, note plates, project dossiers, a real
+/// contribution heatmap, a toolkit rack, link buttons and a footer plate.
+namespace bsvg
+
+// ---------------------------------------------------------------- helpers
+
+fn ed_u(x: f64) -> u64 {
+    if x <= 0.0f64 {
+        0u64
+    } else {
+        x.round().to_u64()
+    }
+}
+
+/// Clamp a signed coordinate sum into an unsigned pixel value.
+fn ed_px(v: i64) -> u64 {
+    if v <= 0i64 {
+        0u64
+    } else {
+        v.to_u64()
+    }
+}
+
+/// One <text> element with optional bold, letter-spacing and text-anchor.
+fn ed_txt(x: u64, y: u64, size: u64, bold: bool, track: u64, anchor: str, color: str, text: str) -> str {
+    let wt: str = if bold { " font-weight=\"700\"" } else { "" }
+    let tr: str = if track > 0u64 { " letter-spacing=\"${track}\"" } else { "" }
+    let an: str = if anchor.is_empty() { "" } else { " text-anchor=\"${anchor}\"" }
+    "<text x=\"${x}\" y=\"${y}\" font-family=\"${MONO}\" font-size=\"${size}\"${tr}${wt}${an} fill=\"${color}\">${esc(text.clone())}</text>\n"
+}
+
+/// Width of `text` including letter-spacing on every byte (ASCII labels).
+fn ed_tw(text: str, size: u64, bold: bool, track: u64) -> u64 {
+    measure(text.clone(), size, bold) + text.clone().len() * track
+}
+
+/// Greedy word wrap measured with bsvg's own `measure`.
+fn ed_wrap(text: str, size: u64, bold: bool, max_w: u64) -> Vec<str> {
+    let out = Vec.new<str>()
+    let cur: str = "".clone()
+    for word in std.text.split(text.clone(), " ") {
+        let w: str = word.clone()
+        if !std.text.trim(w.clone()).is_empty() {
+            if cur.is_empty() {
+                cur = w
+            } else {
+                let cand: str = "${cur} ${w}"
+                if measure(cand.clone(), size, bold) <= max_w {
+                    cur = cand
+                } else {
+                    out.push(cur.clone())
+                    cur = w.clone()
+                }
+            }
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur.clone())
+    }
+    out
+}
+
+/// Paragraphs separated by '|' -> wrapped lines.
+fn ed_paragraphs(spec: str, size: u64, bold: bool, max_w: u64) -> Vec<str> {
+    let out = Vec.new<str>()
+    for para in std.text.split(spec.clone(), "|") {
+        let p: str = std.text.trim(para.clone())
+        if !p.is_empty() {
+            for l in ed_wrap(p.clone(), size, bold, max_w) {
+                out.push(l.clone())
+            }
+        }
+    }
+    out
+}
+
+/// "left=right" -> (left, right); a missing '=' puts everything into left.
+fn ed_pair(spec: str) -> (str, str) {
+    let s: str = std.text.trim(spec.clone())
+    let parts: Vec<str> = std.text.split(s.clone(), "=")
+    if parts.len() >= 2u64 {
+        (std.text.trim(parts[0].clone()), std.text.trim(parts[1].clone()))
+    } else {
+        (s.clone(), "".clone())
+    }
+}
+
+/// Read a PNG file and return its base64 payload ("" on failure) for embedding as <image>.
+pub fn ed_file_b64(path: str) -> Result<str, Fail> needs { std.sys.Fs } {
+    let r: Result<str, Fail> = try {
+        let bytes: Vec<u8> = std.sys.Fs.read(path.clone())?
+        .Ok(std.enc.base64_str(bytes, std.enc.Base64.Standard))
+    } catch {
+        std.sys.IoError { .. } => .Err(fail_msg("cannot read image $path")),
+    }
+    r
+}
+
+/// Shell: <svg> + shared RIG defs + clipped background stack (steel gradient, 40px grid,
+/// scanlines, accent glow). Content is pushed after it, then `ed_close`.
+fn ed_shell(w: u64, h: u64, title: str, accent: str, gx: str, gy: str, grid: bool) -> str {
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(title.clone())}\">\n"
+    out.push("<title>${esc(title.clone())}</title>\n")
+    out.push("<defs>\n")
+    out.push("<linearGradient id=\"edbg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1a2128\"/><stop offset=\"0.55\" stop-color=\"#10151a\"/><stop offset=\"1\" stop-color=\"#080b0f\"/></linearGradient>\n")
+    out.push("<pattern id=\"edscan\" width=\"3\" height=\"3\" patternUnits=\"userSpaceOnUse\"><rect width=\"3\" height=\"1\" fill=\"#ffffff\" opacity=\"0.03\"/></pattern>\n")
+    out.push("<pattern id=\"edgrid\" width=\"40\" height=\"40\" patternUnits=\"userSpaceOnUse\"><path d=\"M40 0 H0 V40\" fill=\"none\" stroke=\"#243342\" stroke-width=\"1\" opacity=\"0.4\"/></pattern>\n")
+    out.push(rig_stripes(accent.clone()))
+    out.push("\n<radialGradient id=\"edglow\" cx=\"${gx}\" cy=\"${gy}\" r=\"0.62\"><stop offset=\"0\" stop-color=\"${accent}\" stop-opacity=\"0.18\"/><stop offset=\"1\" stop-color=\"${accent}\" stop-opacity=\"0\"/></radialGradient>\n")
+    out.push("<clipPath id=\"edclip\"><rect width=\"${w}\" height=\"${h}\" rx=\"6\"/></clipPath>\n")
+    out.push("</defs>\n")
+    out.push("<g clip-path=\"url(#edclip)\">\n")
+    out.push("<rect width=\"${w}\" height=\"${h}\" fill=\"url(#edbg)\"/>\n")
+    if grid {
+        out.push("<rect width=\"${w}\" height=\"${h}\" fill=\"url(#edgrid)\"/>\n")
+    }
+    out.push("<rect width=\"${w}\" height=\"${h}\" fill=\"url(#edscan)\"/>\n")
+    out.push("<rect width=\"${w}\" height=\"${h}\" fill=\"url(#edglow)\"/>\n")
+    out
+}
+
+fn ed_close(w: u64, h: u64) -> str {
+    let out = "</g>\n"
+    out.push("<rect x=\"0.5\" y=\"0.5\" width=\"${w - 1u64}\" height=\"${h - 1u64}\" rx=\"6\" fill=\"none\" stroke=\"#38434f\" stroke-width=\"1\"/>\n")
+    out.push("</svg>\n")
+    out
+}
+
+/// Four corner L-brackets, inset by `m`, arm length `l`.
+fn ed_brackets(w: u64, h: u64, color: str, m: u64, l: u64) -> str {
+    let out = "<path d=\"M${m} ${m + l} V${m} H${m + l} M${w - m - l} ${m} H${w - m} V${m + l} M${w - m} ${h - m - l} V${h - m} H${w - m - l} M${m + l} ${h - m} H${m} V${h - m - l}\" fill=\"none\" stroke=\"${color}\" stroke-width=\"1.4\" opacity=\"0.75\"/>\n"
+    out
+}
+
+/// Four plate rivets inset by `m`.
+fn ed_rivets(w: u64, h: u64, m: u64) -> str {
+    let out = "<g fill=\"#0a0d11\" stroke=\"#4a5665\" stroke-width=\"0.8\"><circle cx=\"${m}\" cy=\"${m}\" r=\"2\"/><circle cx=\"${w - m}\" cy=\"${m}\" r=\"2\"/><circle cx=\"${m}\" cy=\"${h - m}\" r=\"2\"/><circle cx=\"${w - m}\" cy=\"${h - m}\" r=\"2\"/></g>\n"
+    out
+}
+
+/// Deterministic barcode strip from x0 to x1.
+fn ed_barcode(x0: u64, x1: u64, y: u64, h: u64, color: str) -> str {
+    let out = "<g fill=\"${color}\">"
+    let x: u64 = x0
+    let i: u64 = 0u64
+    while x + 6u64 < x1 {
+        let bw: u64 = 1u64 + ((i * 7u64 + 3u64) % 4u64)
+        let gap: u64 = 2u64 + ((i * 5u64 + 1u64) % 3u64)
+        if x + bw <= x1 {
+            out.push("<rect x=\"${x}\" y=\"${y}\" width=\"${bw}\" height=\"${h}\"/>")
+        }
+        x += bw + gap
+        i += 1u64
+    }
+    out.push("</g>\n")
+    out
+}
+
+/// Small chamfered tag (used by hero and cards).
+fn ed_chip(mut out: str, x: u64, y: u64, text: str, accent: str) -> u64 {
+    let tw: u64 = measure(text.clone(), 13u64, false)
+    let cw: u64 = tw + 38u64
+    out.push("<path d=\"M${x} ${y} H${x + cw - 10u64} L${x + cw} ${y + 15u64} L${x + cw - 10u64} ${y + 30u64} H${x} L${x + 10u64} ${y + 15u64} Z\" fill=\"#0f141a\" stroke=\"${accent}\" stroke-width=\"1.2\"/>\n")
+    out.push(ed_txt(x + 19u64, y + 20u64, 13u64, false, 0u64, "".clone(), RIG_BONE.clone(), text.clone()))
+    cw
+}
+
+/// Hexagon plate path centred on (cx, cy) with outer radius r.
+fn ed_hex(cx: u64, cy: u64, r: u64) -> str {
+    let dx: u64 = r * 866u64 / 1000u64
+    let hy: u64 = r / 2u64
+    "M${cx} ${cy - r} L${cx + dx} ${cy - hy} V${cy + hy} L${cx} ${cy + r} L${cx - dx} ${cy + hy} V${cy - hy} Z"
+}
+
+// ---------------------------------------------------------------- 01 section strip
+
+/// 1200x148 numbered section strip: "01 / IDENTITY" + display heading + ghost index + accent rule.
+pub fn rig_section_svg(index: str, kicker: str, title: str, accent: str) -> str {
+    let w: u64 = 1200u64
+    let h: u64 = 148u64
+    let out = ed_shell(w, h, "${index} · ${title}", accent.clone(), "0.94", "0.35", true)
+    out.push("<rect x=\"0\" y=\"0\" width=\"6\" height=\"${h}\" fill=\"${accent}\"/>\n")
+    out.push("<text x=\"1136\" y=\"116\" text-anchor=\"end\" font-family=\"${MONO}\" font-size=\"108\" font-weight=\"700\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1.4\" opacity=\"0.36\">${esc(index.clone())}</text>\n")
+    out.push(ed_txt(64u64, 46u64, 13u64, true, 4u64, "".clone(), accent.clone(), index.clone()))
+    let iw: u64 = ed_tw(index.clone(), 13u64, true, 4u64)
+    out.push(ed_txt(64u64 + iw + 14u64, 46u64, 13u64, true, 4u64, "".clone(), RIG_BONE.clone(), "/ ${kicker}"))
+    let ts: u64 = 46u64
+    let tsize: u64 = ts
+    while tsize > 22u64 && measure(title.clone(), tsize, true) > 880u64 {
+        tsize -= 2u64
+    }
+    out.push(ed_txt(64u64, 106u64, tsize, true, 1u64, "".clone(), RIG_BONE.clone(), title.clone()))
+    out.push("<path d=\"M64 128 H1136\" stroke=\"#38434f\" stroke-width=\"1\"/>\n")
+    out.push("<rect x=\"64\" y=\"125\" width=\"148\" height=\"5\" fill=\"${accent}\"/>\n")
+    out.push("<rect x=\"220\" y=\"125\" width=\"10\" height=\"5\" fill=\"${accent}\" opacity=\"0.55\"/>\n")
+    out.push("<rect x=\"238\" y=\"125\" width=\"10\" height=\"5\" fill=\"${accent}\" opacity=\"0.25\"/>\n")
+    out.push(ed_txt(1136u64, 143u64, 10u64, false, 2u64, "end".clone(), RIG_DIM.clone(), "SEC-${index} // RIG-LINK"))
+    out.push(ed_close(w, h))
+    out
+}
+
+// ---------------------------------------------------------------- 02 note plate
+
+/// Editorial paragraph plate: optional kicker + heading + wrapped paragraphs ('|' separated).
+/// Height grows with the text; paragraphs are separated by a 18px gap.
+pub fn rig_note_svg(kicker: str, title: str, spec: str, accent: str) -> str {
+    let w: u64 = 1200u64
+    let maxw: u64 = 860u64
+    let paras: Vec<str> = std.text.split(spec.clone(), "|")
+    let nlines: u64 = 0u64
+    let nparas: u64 = 0u64
+    for para in paras.clone() {
+        let p: str = std.text.trim(para.clone())
+        if !p.is_empty() {
+            nlines += ed_wrap(p.clone(), 19u64, false, maxw).len()
+            nparas += 1u64
+        }
+    }
+    let has_kicker: bool = !kicker.is_empty()
+    let has_title: bool = !title.is_empty()
+    let y: u64 = 40u64
+    if has_kicker {
+        y += 34u64
+    }
+    if has_title {
+        y += 62u64
+    }
+    let first: u64 = y + 26u64
+    let gap_after: u64 = if nparas > 0u64 { (nparas - 1u64) * 18u64 } else { 0u64 }
+    let last_off: u64 = if nlines > 0u64 { (nlines - 1u64) * 30u64 + gap_after } else { 0u64 }
+    let h: u64 = first + last_off + 40u64
+    let label: str = if has_title { title.clone() } else { kicker.clone() }
+    let out = ed_shell(w, h, label.clone(), accent.clone(), "0.9", "0.2", true)
+    out.push("<rect x=\"0\" y=\"0\" width=\"4\" height=\"${h}\" fill=\"${accent}\"/>\n")
+    out.push(ed_brackets(w, h, accent.clone(), 14u64, 16u64))
+    out.push(ed_rivets(w, h, 20u64))
+    let cy: u64 = 40u64
+    if has_kicker {
+        cy += 22u64
+        out.push(ed_txt(72u64, cy, 12u64, true, 3u64, "".clone(), accent.clone(), std.text.upper(kicker.clone())))
+        cy += 12u64
+    }
+    if has_title {
+        cy += 46u64
+        out.push(ed_txt(72u64, cy, 34u64, true, 0u64, "".clone(), RIG_BONE.clone(), title.clone()))
+        cy += 16u64
+    }
+    cy += 26u64
+    let first_para: bool = true
+    for para in paras.clone() {
+        let p: str = std.text.trim(para.clone())
+        if !p.is_empty() {
+            if !first_para {
+                cy += 18u64
+            }
+            for l in ed_wrap(p.clone(), 19u64, false, maxw) {
+                out.push(ed_txt(72u64, cy, 19u64, false, 0u64, "".clone(), "#d0d9df".clone(), l.clone()))
+                cy += 30u64
+            }
+            first_para = false
+        }
+    }
+    out.push(ed_close(w, h))
+    out
+}
+
+// ---------------------------------------------------------------- 03 link button
+
+/// 276x64 chamfered link plate: icon tile, label, sub label, chevron. Wrap it in <a> in a README.
+pub fn rig_link_svg(label: str, sub: str, icon: str, color: str) -> str {
+    let w: u64 = 244u64
+    let h: u64 = 64u64
+    let has_sub: bool = !sub.is_empty()
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${w} ${h}\" width=\"${w}\" height=\"${h}\" role=\"img\" aria-label=\"${esc(label.clone())}\">\n"
+    out.push("<title>${esc(label.clone())}</title>\n")
+    out.push("<defs>\n")
+    out.push("<linearGradient id=\"lkplate\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"${RIG_STEEL}\"/><stop offset=\"0.5\" stop-color=\"#1a2028\"/><stop offset=\"1\" stop-color=\"${RIG_BG2}\"/></linearGradient>\n")
+    out.push("<linearGradient id=\"lkbevel\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\" stop-opacity=\"0.14\"/><stop offset=\"1\" stop-color=\"#ffffff\" stop-opacity=\"0\"/></linearGradient>\n")
+    out.push("<radialGradient id=\"lkglow\" cx=\"0\" cy=\"0.5\" r=\"0.9\"><stop offset=\"0\" stop-color=\"${color}\" stop-opacity=\"0.22\"/><stop offset=\"1\" stop-color=\"${color}\" stop-opacity=\"0\"/></radialGradient>\n")
+    out.push("</defs>\n")
+    let d: str = "M0 0 H${w - 14u64} L${w} 14 V50 L${w - 14u64} 64 H0 Z"
+    out.push("<path d=\"${d}\" fill=\"url(#lkplate)\"/>\n")
+    out.push("<path d=\"${d}\" fill=\"url(#lkglow)\"/>\n")
+    out.push("<path d=\"${d}\" fill=\"none\" stroke=\"#3a4552\" stroke-width=\"1\"/>\n")
+    out.push("<rect x=\"1\" y=\"1\" width=\"${w - 18u64}\" height=\"12\" fill=\"url(#lkbevel)\"/>\n")
+    out.push("<rect x=\"0\" y=\"0\" width=\"5\" height=\"${h}\" fill=\"${color}\"/>\n")
+    out.push("<rect x=\"14\" y=\"14\" width=\"36\" height=\"36\" rx=\"2\" fill=\"#0a0d11\" stroke=\"${color}\" stroke-width=\"1\"/>\n")
+    out.push("<g transform=\"translate(16 16) scale(0.5)\">")
+    out.push(icon_body(icon))
+    out.push("</g>\n")
+    let avail: u64 = 140u64
+    let ls: u64 = 15u64
+    while ls > 11u64 && measure(label.clone(), ls, true) > avail {
+        ls -= 1u64
+    }
+    let ly: u64 = if has_sub { 29u64 } else { 37u64 }
+    out.push(ed_txt(60u64, ly, ls, true, 0u64, "".clone(), RIG_BONE.clone(), label.clone()))
+    if has_sub {
+        let sub_up: str = std.text.upper(sub.clone())
+        let ss: u64 = 10u64
+        let s: str = sub_up.clone()
+        let sw: u64 = ed_tw(s.clone(), ss, false, 1u64)
+        let shown: str = if sw <= avail { s.clone() } else { s }
+        out.push(ed_txt(60u64, 46u64, ss, false, 1u64, "".clone(), "#a9b6c2".clone(), shown))
+    }
+    out.push("<path d=\"M${w - 36u64} 25 L${w - 26u64} 32 L${w - 36u64} 39\" fill=\"none\" stroke=\"${color}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n")
+    out.push("<circle cx=\"${w - 8u64}\" cy=\"8\" r=\"1.6\" fill=\"${color}\" opacity=\"0.8\"/>\n")
+    out.push("</svg>\n")
+    out
+}
+
+// ---------------------------------------------------------------- 04 footer plate
+
+/// 1200x150 footer plate: name, role, tagline, serial, barcode and a hazard band.
+pub fn rig_footer_svg(title: str, subtitle: str, serial: str, tagline: str, accent: str) -> str {
+    let w: u64 = 1200u64
+    let h: u64 = 150u64
+    let out = ed_shell(w, h, title.clone(), accent.clone(), "0.8", "1.0", false)
+    out.push("<rect x=\"0\" y=\"0\" width=\"6\" height=\"${h}\" fill=\"${accent}\"/>\n")
+    out.push("<rect x=\"0\" y=\"132\" width=\"${w}\" height=\"18\" fill=\"url(#haz)\" opacity=\"0.95\"/>\n")
+    out.push(ed_txt(64u64, 64u64, 30u64, true, 1u64, "".clone(), RIG_BONE.clone(), title.clone()))
+    out.push(ed_txt(64u64, 94u64, 13u64, false, 1u64, "".clone(), RIG_DIM.clone(), subtitle.clone()))
+    out.push(ed_txt(1136u64, 54u64, 13u64, true, 3u64, "end".clone(), accent.clone(), std.text.upper(tagline.clone())))
+    out.push(ed_txt(1136u64, 80u64, 11u64, false, 2u64, "end".clone(), RIG_DIM.clone(), std.text.upper(serial.clone())))
+    out.push(ed_barcode(856u64, 1136u64, 94u64, 20u64, accent.clone()))
+    out.push(ed_brackets(w, h, accent.clone(), 12u64, 14u64))
+    out.push(ed_close(w, h))
+    out
+}
+
+// ---------------------------------------------------------------- 05 hero
+
+fn ed_center(center: u64, off: f64) -> u64 {
+    let v: f64 = center.to_f64() + off
+    if v < 0.0f64 {
+        0u64
+    } else {
+        v.round().to_u64()
+    }
+}
+
+/// 1200x540 editorial hero: kicker, two-line stencil name, role, chips, meta, hazard band,
+/// and a RIG orbital hub on the right — dial ticks, rotating arcs, hex emblem plate and
+/// stack-node pills wired into the ring, with a signal trace running from the text block.
+pub fn rig_hero_svg(title: str, subtitle: str, kicker: str, meta: str, tagline: str, tags: Vec<str>, nodes: Vec<str>, icon: str, accent: str, animate: bool) -> str {
+    let w: u64 = 1200u64
+    let h: u64 = 540u64
+    let out = ed_shell(w, h, title.clone(), accent.clone(), "0.75", "0.46", true)
+    if animate {
+        out.push("<style>${ANIM_CSS}</style>\n")
+    }
+    out.push("<rect x=\"0\" y=\"0\" width=\"8\" height=\"${h}\" fill=\"${accent}\"/>\n")
+    out.push("<path d=\"M8 0 H92 L76 22 H8 Z\" fill=\"${accent}\" opacity=\"0.95\"/>\n")
+    out.push(ed_txt(21u64, 15u64, 12u64, true, 1u64, "".clone(), "#0a0d11".clone(), "// RIG"))
+    out.push("<rect x=\"0\" y=\"522\" width=\"${w}\" height=\"18\" fill=\"url(#haz)\" opacity=\"0.95\"/>\n")
+
+    // name: first word tracked steel, the rest big bone
+    let words: Vec<str> = std.text.split(title.clone(), " ")
+    let nw: u64 = words.len()
+    let tail = Vec.new<str>()
+    let wi: u64 = 1u64
+    while wi < nw {
+        tail.push(std.text.trim(words[wi].clone()))
+        wi += 1u64
+    }
+    let has_two: bool = tail.len() > 0u64
+    let line1: str = if has_two { std.text.upper(std.text.trim(words[0].clone())) } else { "".clone() }
+    let line2: str = if has_two { std.text.upper(std.text.join(tail.clone(), " ")) } else { std.text.upper(std.text.trim(words[0].clone())) }
+    let l1y: u64 = 150u64
+    if has_two {
+        out.push(ed_txt(64u64, l1y, 34u64, true, 8u64, "".clone(), "#b3c0cb".clone(), line1.clone()))
+    }
+    let sz: u64 = 78u64
+    while sz > 34u64 && ed_tw(line2.clone(), sz, true, 2u64) > 620u64 {
+        sz -= 2u64
+    }
+    let l2y: u64 = l1y + 30u64 + sz
+    out.push(ed_txt(64u64, l2y, sz, true, 2u64, "".clone(), RIG_BONE.clone(), line2.clone()))
+    let ry: u64 = l2y + 20u64
+    out.push("<rect x=\"64\" y=\"${ry}\" width=\"96\" height=\"5\" fill=\"${accent}\"/>\n")
+    out.push("<rect x=\"168\" y=\"${ry}\" width=\"12\" height=\"5\" fill=\"${accent}\" opacity=\"0.55\"/>\n")
+    out.push("<rect x=\"188\" y=\"${ry}\" width=\"12\" height=\"5\" fill=\"${accent}\" opacity=\"0.28\"/>\n")
+
+    // role line
+    let rs: u64 = 21u64
+    while rs > 12u64 && measure(subtitle.clone(), rs, false) > 560u64 {
+        rs -= 1u64
+    }
+    out.push(ed_txt(64u64, ry + 40u64, rs, false, 0u64, "".clone(), "#d5dde3".clone(), subtitle.clone()))
+
+    // chips
+    let chx: u64 = 64u64
+    let chy: u64 = ry + 66u64
+    for t in tags.clone() {
+        let need: u64 = measure(t.clone(), 13u64, false) + 38u64 + 12u64
+        if chx + need <= 690u64 {
+            let adv: u64 = ed_chip(mut out, chx, chy, t.clone(), accent.clone())
+            chx += adv + 12u64
+        }
+    }
+
+    // signal trace: from the text block, one pulse, ending on the ring at 141.4 deg
+    let ty: u64 = 430u64
+    let tx: u64 = 775u64
+    let te: u64 = 364u64
+    let pts: str = "64,${ty} 250,${ty} 256,${ty - 22u64} 264,${ty + 18u64} 272,${ty - 8u64} 280,${ty} 620,${ty} 668,${ty} 700,${ty - 16u64} ${tx},${te}"
+    out.push("<polyline points=\"${pts}\" fill=\"none\" stroke=\"#05080b\" stroke-width=\"7\" opacity=\"0.9\"/>\n")
+    if animate {
+        out.push("<polyline points=\"${pts}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"2\" stroke-dasharray=\"1200 1200\" opacity=\"0.95\"><animate attributeName=\"stroke-dashoffset\" from=\"1200\" to=\"0\" dur=\"2.2s\" fill=\"freeze\"/></polyline>\n")
+    } else {
+        out.push("<polyline points=\"${pts}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"2\" opacity=\"0.95\"/>\n")
+    }
+    out.push("<circle cx=\"64\" cy=\"${ty}\" r=\"4.6\" fill=\"#05080b\" stroke=\"${accent}\" stroke-width=\"1.6\"/>\n")
+    out.push("<circle cx=\"64\" cy=\"${ty}\" r=\"2\" fill=\"${accent}\"/>\n")
+    out.push("<circle cx=\"${tx}\" cy=\"${te}\" r=\"11\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1\" opacity=\"0.45\"/>\n")
+    out.push("<circle cx=\"${tx}\" cy=\"${te}\" r=\"5\" fill=\"#05080b\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+    out.push("<circle cx=\"${tx}\" cy=\"${te}\" r=\"2.2\" fill=\"${accent}\"/>\n")
+    out.push(ed_txt(66u64, ty - 18u64, 10u64, true, 2u64, "".clone(), "#9fb0bf".clone(), "SIGNAL // LIVE"))
+
+    // meta + tagline above the hazard band
+    out.push(ed_txt(64u64, 508u64, 12u64, false, 1u64, "".clone(), "#9fb0bf".clone(), std.text.upper(meta.clone())))
+    if !tagline.is_empty() {
+        out.push(ed_txt(1136u64, 508u64, 12u64, true, 3u64, "end".clone(), accent.clone(), std.text.upper(tagline.clone())))
+    }
+
+    // orbital hub
+    let hcx: u64 = 900u64
+    let hcy: u64 = 264u64
+    out.push("<circle cx=\"${hcx}\" cy=\"${hcy}\" r=\"232\" fill=\"${accent}\" opacity=\"0.055\"/>\n")
+    out.push("<path d=\"M${hcx - 226u64} ${hcy} H${hcx + 226u64} M${hcx} ${hcy - 226u64} V${hcy + 226u64}\" stroke=\"${accent}\" stroke-width=\"1\" opacity=\"0.16\"/>\n")
+    let i: u64 = 0u64
+    while i < 60u64 {
+        let ang: f64 = 6.283185307179586f64 * i.to_f64() / 60.0f64 - 1.5707963267948966f64
+        let major: bool = i % 5u64 == 0u64
+        let r1: f64 = 178.0f64
+        let r2: f64 = if major { 190.0f64 } else { 183.0f64 }
+        let x1: u64 = ed_center(hcx, r1 * ang.cos())
+        let y1: u64 = ed_center(hcy, r1 * ang.sin())
+        let x2: u64 = ed_center(hcx, r2 * ang.cos())
+        let y2: u64 = ed_center(hcy, r2 * ang.sin())
+        let sw: str = if major { "2" } else { "1" }
+        let op: str = if major { "0.7" } else { "0.3" }
+        out.push("<path d=\"M${x1} ${y1} L${x2} ${y2}\" stroke=\"${accent}\" stroke-width=\"${sw}\" opacity=\"${op}\"/>\n")
+        i += 1u64
+    }
+    out.push("<circle cx=\"${hcx}\" cy=\"${hcy}\" r=\"160\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1.4\" opacity=\"0.55\"/>\n")
+    out.push("<circle cx=\"${hcx}\" cy=\"${hcy}\" r=\"118\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1\" stroke-dasharray=\"3 6\" opacity=\"0.4\"/>\n")
+    out.push("<circle cx=\"${hcx}\" cy=\"${hcy}\" r=\"92\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1\" opacity=\"0.2\"/>\n")
+    let spin: str = if animate { "<animateTransform attributeName=\"transform\" type=\"rotate\" from=\"0 ${hcx} ${hcy}\" to=\"360 ${hcx} ${hcy}\" dur=\"70s\" repeatCount=\"indefinite\"/>" } else { "" }
+    let spin2: str = if animate { "<animateTransform attributeName=\"transform\" type=\"rotate\" from=\"360 ${hcx} ${hcy}\" to=\"0 ${hcx} ${hcy}\" dur=\"110s\" repeatCount=\"indefinite\"/>" } else { "" }
+    out.push("<g>${spin}<circle cx=\"${hcx}\" cy=\"${hcy}\" r=\"170\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"2.4\" stroke-dasharray=\"120 948\" stroke-linecap=\"round\" opacity=\"0.85\"/><circle cx=\"${hcx}\" cy=\"${hcy}\" r=\"170\" fill=\"none\" stroke=\"${RIG_BONE}\" stroke-width=\"2\" stroke-dasharray=\"34 1034\" stroke-dashoffset=\"-260\" stroke-linecap=\"round\" opacity=\"0.5\"/></g>\n")
+    out.push("<g>${spin2}<circle cx=\"${hcx}\" cy=\"${hcy}\" r=\"136\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1.6\" stroke-dasharray=\"22 700\" stroke-linecap=\"round\" opacity=\"0.6\"/></g>\n")
+    out.push("<path d=\"${ed_hex(hcx, hcy, 80u64)}\" fill=\"#0a0d11\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+    out.push("<path d=\"${ed_hex(hcx, hcy, 69u64)}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1\" opacity=\"0.35\"/>\n")
+    out.push("<g transform=\"translate(${hcx - 46u64} ${hcy - 46u64}) scale(1.45)\">")
+    out.push(icon_body(icon))
+    out.push("</g>\n")
+
+    // stack-node pills wired to the ring (radius 214, connectors from 162 to 198)
+    let nn: u64 = nodes.len()
+    if nn > 0u64 {
+        let k: u64 = 0u64
+        while k < nn {
+            let ang: f64 = 6.283185307179586f64 * k.to_f64() / nn.to_f64() - 1.5707963267948966f64
+            let c: f64 = ang.cos()
+            let s: f64 = ang.sin()
+            let lab: str = std.text.upper(nodes[k].clone())
+            let pw: u64 = measure(lab.clone(), 11u64, true) + lab.clone().len() + 30u64
+            let px: u64 = ed_center(hcx, 214.0f64 * c)
+            let py: u64 = ed_center(hcy, 214.0f64 * s)
+            let ax: u64 = ed_center(hcx, 162.0f64 * c)
+            let ay: u64 = ed_center(hcy, 162.0f64 * s)
+            let bx: u64 = ed_center(hcx, 198.0f64 * c)
+            let by: u64 = ed_center(hcy, 198.0f64 * s)
+            out.push("<path d=\"M${ax} ${ay} L${bx} ${by}\" stroke=\"#05080b\" stroke-width=\"5\" opacity=\"0.9\"/>\n")
+            out.push("<path d=\"M${ax} ${ay} L${bx} ${by}\" stroke=\"${accent}\" stroke-width=\"1.4\" opacity=\"0.85\"/>\n")
+            out.push("<circle cx=\"${ax}\" cy=\"${ay}\" r=\"3.4\" fill=\"${accent}\"/>\n")
+            out.push("<circle cx=\"${ax}\" cy=\"${ay}\" r=\"7.5\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1\" opacity=\"0.4\"/>\n")
+            let x0: u64 = px - pw / 2u64
+            let y0: u64 = py - 13u64
+            let pill: str = "M${x0 + 9u64} ${y0} H${x0 + pw - 9u64} L${x0 + pw} ${y0 + 9u64} V${y0 + 17u64} L${x0 + pw - 9u64} ${y0 + 26u64} H${x0 + 9u64} L${x0} ${y0 + 17u64} V${y0 + 9u64} Z"
+            out.push("<path d=\"${pill}\" fill=\"#0a0f14\" stroke=\"${accent}\" stroke-width=\"1.3\"/>\n")
+            out.push(ed_txt(px, y0 + 17u64, 11u64, true, 1u64, "middle".clone(), RIG_BONE.clone(), lab.clone()))
+            k += 1u64
+        }
+    }
+    out.push(ed_brackets(w, h, accent.clone(), 14u64, 16u64))
+    out.push(ed_close(w, h))
+    out
+}
+
+// ---------------------------------------------------------------- 06 project dossier card
+
+/// Bespoke instrument art inside a card scope screen (coordinates are absolute, screen origin sx/sy).
+fn ed_scope_art(icon: str, sx: u64, sy: u64, sw: u64, sh: u64, accent: str) -> str {
+    let out = ""
+    let g: str = "#46f2a0".clone()
+    let cy: str = "#5fd7ff".clone()
+    let am: str = "#ffb347".clone()
+    let dim: str = "#4f6070".clone()
+    if icon == "mbscada" || icon == "scada" {
+        // process mimic: tank with level, pump, valve, gauge, sparkline, readouts
+        out.push("<rect x=\"${sx + 36u64}\" y=\"${sy + 34u64}\" width=\"74\" height=\"118\" rx=\"6\" fill=\"#0a1016\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+        out.push("<rect x=\"${sx + 40u64}\" y=\"${sy + 86u64}\" width=\"66\" height=\"62\" fill=\"${accent}\" opacity=\"0.24\"/>\n")
+        out.push("<path d=\"M${sx + 40u64} ${sy + 86u64} Q${sx + 56u64} ${sy + 78u64} ${sx + 73u64} ${sy + 86u64} Q${sx + 90u64} ${sy + 94u64} ${sx + 106u64} ${sy + 86u64}\" fill=\"none\" stroke=\"${am}\" stroke-width=\"2\"/>\n")
+        out.push("<path d=\"M${sx + 110u64} ${sy + 120u64} H${sx + 184u64}\" stroke=\"${accent}\" stroke-width=\"2.4\"/>\n")
+        out.push("<circle cx=\"${sx + 212u64}\" cy=\"${sy + 120u64}\" r=\"24\" fill=\"#0a1016\" stroke=\"${accent}\" stroke-width=\"2.4\"/>\n")
+        out.push("<path d=\"M${sx + 204u64} ${sy + 108u64} L${sx + 224u64} ${sy + 120u64} L${sx + 204u64} ${sy + 132u64} Z\" fill=\"${g}\"/>\n")
+        out.push("<path d=\"M${sx + 236u64} ${sy + 120u64} H${sx + 292u64}\" stroke=\"${accent}\" stroke-width=\"2.4\"/>\n")
+        out.push("<path d=\"M${sx + 288u64} ${sy + 106u64} V${sy + 134u64} L${sx + 308u64} ${sy + 120u64} Z M${sx + 328u64} ${sy + 106u64} V${sy + 134u64} L${sx + 308u64} ${sy + 120u64} Z\" fill=\"none\" stroke=\"${am}\" stroke-width=\"2\"/>\n")
+        out.push("<path d=\"M${sx + 328u64} ${sy + 120u64} H${sx + 404u64}\" stroke=\"${accent}\" stroke-width=\"2.4\"/>\n")
+        // gauge
+        out.push("<path d=\"M${sx + 350u64} ${sy + 54u64} A 32 32 0 1 1 ${sx + 414u64} ${sy + 54u64}\" fill=\"none\" stroke=\"${dim}\" stroke-width=\"2\"/>\n")
+        out.push("<path d=\"M${sx + 356u64} ${sy + 50u64} A 32 32 0 0 1 ${sx + 398u64} ${sy + 30u64}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n")
+        out.push("<path d=\"M${sx + 382u64} ${sy + 58u64} L${sx + 398u64} ${sy + 36u64}\" stroke=\"${g}\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n")
+        out.push("<circle cx=\"${sx + 382u64}\" cy=\"${sy + 58u64}\" r=\"4\" fill=\"${g}\"/>\n")
+        // sparkline
+        out.push("<polyline points=\"${sx + 250u64},${sy + 176u64} ${sx + 274u64},${sy + 168u64} ${sx + 298u64},${sy + 178u64} ${sx + 322u64},${sy + 158u64} ${sx + 346u64},${sy + 166u64} ${sx + 370u64},${sy + 146u64} ${sx + 394u64},${sy + 152u64} ${sx + 418u64},${sy + 132u64}\" fill=\"none\" stroke=\"${g}\" stroke-width=\"2\"/>\n")
+        out.push("<circle cx=\"${sx + 418u64}\" cy=\"${sy + 132u64}\" r=\"3.4\" fill=\"${g}\"/>\n")
+        out.push(ed_txt(sx + 36u64, sy + 24u64, 10u64, false, 1u64, "".clone(), dim.clone(), "T-101 // LEVEL"))
+        out.push(ed_txt(sx + 200u64, sy + 92u64, 10u64, false, 1u64, "".clone(), dim.clone(), "P-101"))
+        out.push(ed_txt(sx + 352u64, sy + 100u64, 10u64, false, 1u64, "".clone(), dim.clone(), "FIC-07"))
+    } else if icon == "capsulecraft" || icon == "capsule" {
+        // stacked .eml pages + capsule pill
+        let i: u64 = 0u64
+        while i < 4u64 {
+            let x0: u64 = sx + 34u64 + i * 12u64
+            let y0: u64 = sy + 28u64 + i * 36u64
+            let st: str = if i == 3u64 { accent.clone() } else { dim.clone() }
+            let sw_i: u64 = if i == 3u64 { 2u64 } else { 1u64 }
+            out.push("<rect x=\"${x0}\" y=\"${y0}\" width=\"250\" height=\"56\" rx=\"3\" fill=\"#0c141b\" stroke=\"${st}\" stroke-width=\"${sw_i}\"/>\n")
+            out.push("<path d=\"M${x0} ${y0 + 18u64} H${x0 + 250u64}\" stroke=\"${st}\" stroke-width=\"1\" opacity=\"0.7\"/>\n")
+            out.push("<rect x=\"${x0 + 12u64}\" y=\"${y0 + 6u64}\" width=\"52\" height=\"6\" fill=\"${st}\" opacity=\"0.8\"/>\n")
+            out.push("<rect x=\"${x0 + 14u64}\" y=\"${y0 + 28u64}\" width=\"150\" height=\"6\" fill=\"${RIG_BONE}\" opacity=\"0.55\"/>\n")
+            out.push("<rect x=\"${x0 + 14u64}\" y=\"${y0 + 40u64}\" width=\"96\" height=\"6\" fill=\"${dim}\" opacity=\"0.8\"/>\n")
+            out.push("<path d=\"M${x0 + 208u64} ${y0 + 28u64} H${x0 + 238u64} V${y0 + 46u64} H${x0 + 208u64} Z M${x0 + 208u64} ${y0 + 28u64} L${x0 + 223u64} ${y0 + 38u64} L${x0 + 238u64} ${y0 + 28u64}\" fill=\"none\" stroke=\"${st}\" stroke-width=\"1.6\"/>\n")
+            i += 1u64
+        }
+        out.push("<g transform=\"rotate(-28 ${sx + 356u64} ${sy + 150u64})\">\n")
+        out.push("<rect x=\"${sx + 302u64}\" y=\"${sy + 130u64}\" width=\"112\" height=\"44\" rx=\"22\" fill=\"#0a1016\" stroke=\"${accent}\" stroke-width=\"2.2\"/>\n")
+        out.push("<path d=\"M${sx + 358u64} ${sy + 130u64} V${sy + 174u64}\" stroke=\"${accent}\" stroke-width=\"1.4\" opacity=\"0.6\"/>\n")
+        out.push("<path d=\"M${sx + 320u64} ${sy + 140u64} H${sx + 346u64} V${sy + 162u64} H${sx + 320u64} Z M${sx + 320u64} ${sy + 140u64} L${sx + 333u64} ${sy + 152u64} L${sx + 346u64} ${sy + 140u64}\" fill=\"none\" stroke=\"${am}\" stroke-width=\"1.8\"/>\n")
+        out.push("</g>\n")
+        out.push(ed_txt(sx + sw - 14u64, sy + 16u64, 10u64, false, 1u64, "end".clone(), accent.clone(), ".EML // 1 NOTE = 1 FILE"))
+    } else if icon == "tadd" {
+        // canvases: panes on a plane with prompts + camera bracket + minimap
+        out.push("<rect x=\"${sx + 30u64}\" y=\"${sy + 30u64}\" width=\"156\" height=\"92\" rx=\"3\" fill=\"#0c141b\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+        out.push("<path d=\"M${sx + 30u64} ${sy + 46u64} H${sx + 186u64}\" stroke=\"${accent}\" stroke-width=\"1\" opacity=\"0.7\"/>\n")
+        out.push(ed_txt(sx + 42u64, sy + 80u64, 14u64, true, 0u64, "".clone(), g.clone(), "> _"))
+        out.push(ed_txt(sx + 42u64, sy + 102u64, 12u64, false, 0u64, "".clone(), dim.clone(), "$ taddctl stats"))
+        out.push("<rect x=\"${sx + 204u64}\" y=\"${sy + 22u64}\" width=\"144\" height=\"78\" rx=\"3\" fill=\"#0c141b\" stroke=\"${dim}\" stroke-width=\"1.6\"/>\n")
+        out.push("<path d=\"M${sx + 204u64} ${sy + 36u64} H${sx + 348u64}\" stroke=\"${dim}\" stroke-width=\"1\"/>\n")
+        out.push("<path d=\"M${sx + 216u64} ${sy + 62u64} H${sx + 268u64} M${sx + 216u64} ${sy + 78u64} H${sx + 300u64}\" stroke=\"${RIG_BONE}\" stroke-width=\"2\" opacity=\"0.4\"/>\n")
+        out.push("<rect x=\"${sx + 64u64}\" y=\"${sy + 124u64}\" width=\"150\" height=\"58\" rx=\"3\" fill=\"#0c141b\" stroke=\"${dim}\" stroke-width=\"1.6\"/>\n")
+        out.push("<path d=\"M${sx + 64u64} ${sy + 136u64} H${sx + 214u64}\" stroke=\"${dim}\" stroke-width=\"1\"/>\n")
+        out.push(ed_txt(sx + 76u64, sy + 164u64, 12u64, false, 0u64, "".clone(), cy.clone(), "pane 2 // 80x24"))
+        out.push("<rect x=\"${sx + 252u64}\" y=\"${sy + 104u64}\" width=\"122\" height=\"74\" rx=\"3\" fill=\"#0c141b\" stroke=\"${accent}\" stroke-width=\"1.6\"/>\n")
+        out.push(ed_txt(sx + 264u64, sy + 132u64, 12u64, false, 0u64, "".clone(), am.clone(), "MCP // 15 tools"))
+        out.push("<path d=\"M${sx + 264u64} ${sy + 146u64} H${sx + 344u64} M${sx + 264u64} ${sy + 160u64} H${sx + 316u64}\" stroke=\"${RIG_BONE}\" stroke-width=\"2\" opacity=\"0.35\"/>\n")
+        out.push("<path d=\"M${sx + 14u64} ${sy + 34u64} H${sx + 6u64} V${sy + 20u64} M${sx + sw - 16u64} ${sy + 6u64} H${sx + sw - 6u64} V${sy + 16u64} M${sx + sw - 6u64} ${sy + sh - 16u64} V${sy + sh - 6u64} H${sx + sw - 16u64} M${sx + 16u64} ${sy + sh - 6u64} H${sx + 6u64} V${sy + sh - 16u64}\" fill=\"none\" stroke=\"${am}\" stroke-width=\"2\"/>\n")
+        out.push("<rect x=\"${sx + 384u64}\" y=\"${sy + 132u64}\" width=\"44\" height=\"40\" rx=\"2\" fill=\"#0a1016\" stroke=\"${dim}\" stroke-width=\"1.4\"/>\n")
+        out.push("<rect x=\"${sx + 390u64}\" y=\"${sy + 140u64}\" width=\"18\" height=\"10\" fill=\"${accent}\" opacity=\"0.8\"/>\n")
+        out.push("<rect x=\"${sx + 412u64}\" y=\"${sy + 152u64}\" width=\"10\" height=\"14\" fill=\"${accent}\" opacity=\"0.5\"/>\n")
+    } else if icon == "bloom" {
+        // shapes showcase: rounded rect, circle, smooth bridge, curve, gradient bar
+        out.push("<rect x=\"${sx + 34u64}\" y=\"${sy + 36u64}\" width=\"150\" height=\"92\" rx=\"26\" fill=\"#0c141b\" stroke=\"${accent}\" stroke-width=\"2.4\"/>\n")
+        out.push("<rect x=\"${sx + 46u64}\" y=\"${sy + 48u64}\" width=\"150\" height=\"92\" rx=\"26\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1.2\" opacity=\"0.45\"/>\n")
+        out.push("<circle cx=\"${sx + 254u64}\" cy=\"${sy + 86u64}\" r=\"40\" fill=\"#0c141b\" stroke=\"${cy}\" stroke-width=\"2.4\"/>\n")
+        out.push("<path d=\"M${sx + 180u64} ${sy + 92u64} C ${sx + 200u64} ${sy + 60u64}, ${sx + 220u64} ${sy + 60u64}, ${sx + 254u64} ${sy + 46u64}\" fill=\"none\" stroke=\"${cy}\" stroke-width=\"2\" stroke-dasharray=\"4 4\" opacity=\"0.75\"/>\n")
+        out.push("<circle cx=\"${sx + 254u64}\" cy=\"${sy + 86u64}\" r=\"16\" fill=\"${cy}\" opacity=\"0.3\"/>\n")
+        out.push("<path d=\"M${sx + 310u64} ${sy + 140u64} C ${sx + 330u64} ${sy + 40u64}, ${sx + 376u64} ${sy + 172u64}, ${sx + 410u64} ${sy + 56u64}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"3\"/>\n")
+        out.push("<path d=\"M${sx + 310u64} ${sy + 140u64} L${sx + 344u64} ${sy + 64u64} M${sx + 410u64} ${sy + 56u64} L${sx + 372u64} ${sy + 132u64}\" stroke=\"${am}\" stroke-width=\"1.4\" stroke-dasharray=\"3 3\"/>\n")
+        out.push("<rect x=\"${sx + 306u64}\" y=\"${sy + 136u64}\" width=\"8\" height=\"8\" fill=\"${am}\"/>\n")
+        out.push("<rect x=\"${sx + 406u64}\" y=\"${sy + 52u64}\" width=\"8\" height=\"8\" fill=\"${am}\"/>\n")
+        out.push("<circle cx=\"${sx + 344u64}\" cy=\"${sy + 64u64}\" r=\"3.4\" fill=\"${am}\"/>\n")
+        out.push("<circle cx=\"${sx + 372u64}\" cy=\"${sy + 132u64}\" r=\"3.4\" fill=\"${am}\"/>\n")
+        out.push("<rect x=\"${sx + 36u64}\" y=\"${sy + 156u64}\" width=\"200\" height=\"12\" rx=\"6\" fill=\"${dim}\" opacity=\"0.5\"/>\n")
+        out.push("<rect x=\"${sx + 36u64}\" y=\"${sy + 156u64}\" width=\"128\" height=\"12\" rx=\"6\" fill=\"${accent}\"/>\n")
+    } else if icon == "bmuse" || icon == "museum" || icon == "lost-tech-museum" {
+        // three artifact cards on a shelf
+        let i: u64 = 0u64
+        while i < 3u64 {
+            let x0: u64 = sx + 30u64 + i * 138u64
+            out.push("<rect x=\"${x0}\" y=\"${sy + 30u64}\" width=\"116\" height=\"122\" rx=\"3\" fill=\"#0c141b\" stroke=\"${dim}\" stroke-width=\"1.4\"/>\n")
+            out.push("<rect x=\"${x0 + 10u64}\" y=\"${sy + 40u64}\" width=\"96\" height=\"16\" fill=\"${accent}\" opacity=\"0.22\"/>\n")
+            i += 1u64
+        }
+        // artifact 1: patent sheet
+        out.push("<rect x=\"${sx + 50u64}\" y=\"${sy + 68u64}\" width=\"76\" height=\"62\" fill=\"none\" stroke=\"${am}\" stroke-width=\"2\"/>\n")
+        out.push("<path d=\"M${sx + 62u64} ${sy + 82u64} H${sx + 114u64} M${sx + 62u64} ${sy + 94u64} H${sx + 114u64} M${sx + 62u64} ${sy + 106u64} H${sx + 98u64}\" stroke=\"${am}\" stroke-width=\"2\"/>\n")
+        out.push("<circle cx=\"${sx + 110u64}\" cy=\"${sy + 116u64}\" r=\"8\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+        // artifact 2: gear + circuit
+        out.push("<circle cx=\"${sx + 217u64}\" cy=\"${sy + 96u64}\" r=\"26\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"2.4\"/>\n")
+        out.push("<circle cx=\"${sx + 217u64}\" cy=\"${sy + 96u64}\" r=\"10\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+        out.push("<path d=\"M${sx + 217u64} ${sy + 62u64} V${sy + 70u64} M${sx + 217u64} ${sy + 122u64} V${sy + 130u64} M${sx + 183u64} ${sy + 96u64} H${sx + 191u64} M${sx + 243u64} ${sy + 96u64} H${sx + 251u64}\" stroke=\"${accent}\" stroke-width=\"2.4\"/>\n")
+        // artifact 3: waveform plate
+        out.push("<polyline points=\"${sx + 362u64},${sy + 104u64} ${sx + 374u64},${sy + 92u64} ${sx + 384u64},${sy + 112u64} ${sx + 394u64},${sy + 76u64} ${sx + 406u64},${sy + 120u64} ${sx + 416u64},${sy + 96u64} ${sx + 432u64},${sy + 104u64}\" fill=\"none\" stroke=\"${cy}\" stroke-width=\"2.4\"/>\n")
+        out.push("<path d=\"M${sx + 22u64} ${sy + 166u64} H${sx + 438u64}\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+        out.push(ed_txt(sx + 38u64, sy + 188u64, 10u64, false, 1u64, "".clone(), dim.clone(), "PATENT · STANDARD · RFC — PRIMARY SOURCE"))
+    } else {
+        // default: oscilloscope signal
+        let my: u64 = sy + sh / 2u64
+        out.push("<path d=\"M${sx + 20u64} ${my} H${sx + sw - 20u64}\" stroke=\"${dim}\" stroke-width=\"1\"/>\n")
+        out.push("<polyline points=\"${sx + 20u64},${my} ${sx + 90u64},${my} ${sx + 104u64},${my - 40u64} ${sx + 120u64},${my + 34u64} ${sx + 134u64},${my - 12u64} ${sx + 150u64},${my} ${sx + 280u64},${my} ${sx + 300u64},${my - 24u64} ${sx + 330u64},${my + 20u64} ${sx + 360u64},${my - 40u64} ${sx + 392u64},${my} ${sx + 430u64},${my}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"2\"/>\n")
+    }
+    out
+}
+
+/// Project dossier card. Height grows with the description and the feature rows.
+/// rows spec: "Panel;row=tag;row=tag||Panel2;row=tag"
+pub fn rig_card_svg(kicker: str, title: str, stack: str, desc: str, rows_spec: str, icon: str, accent: str, serial: str, image: str) -> str {
+    let w: u64 = 1200u64
+    let dl: Vec<str> = ed_paragraphs(desc.clone(), 15u64, false, 552u64)
+    let nd: u64 = dl.len()
+    let dspan: u64 = if nd > 0u64 { (nd - 1u64) * 25u64 } else { 0u64 }
+    let desc_bottom: u64 = 204u64 + dspan
+    let yb: u64 = if desc_bottom + 44u64 > 348u64 { desc_bottom + 44u64 } else { 348u64 }
+
+    // panels
+    let panels: Vec<str> = std.text.split(rows_spec.clone(), "||")
+    let np: u64 = panels.len()
+    let pcount: u64 = if np > 1u64 { 2u64 } else { 1u64 }
+    let ptotal: u64 = if pcount == 2u64 { 1072u64 } else { 1072u64 }
+    let pw: u64 = if pcount == 2u64 { (ptotal - 24u64) / 2u64 } else { ptotal }
+    let p0: u64 = 64u64
+    let p1: u64 = 64u64 + pw + 24u64
+    let ph0: u64 = 74u64
+    let pi: u64 = 0u64
+    for panel in panels.clone() {
+        let parts: Vec<str> = std.text.split(panel.clone(), ";")
+        let nr: u64 = if parts.len() > 1u64 { parts.len() - 1u64 } else { 0u64 }
+        let ph: u64 = 74u64 + nr * 48u64 + 10u64
+        if (pi == 0u64 && pcount == 1u64) || (pi == 0u64 && pcount == 2u64) {
+            ph0 = ph
+        } else if pi == 1u64 && ph > ph0 {
+            ph0 = ph
+        }
+        pi += 1u64
+    }
+    let ph: u64 = ph0
+    let h: u64 = yb + ph + 58u64
+
+    let out = ed_shell(w, h, title.clone(), accent.clone(), "0.84", "0.28", true)
+    out.push("<rect x=\"0\" y=\"0\" width=\"6\" height=\"${h}\" fill=\"${accent}\"/>\n")
+    out.push(ed_brackets(w, h, accent.clone(), 14u64, 16u64))
+
+    // header block
+    out.push(ed_txt(64u64, 56u64, 12u64, true, 3u64, "".clone(), accent.clone(), std.text.upper(kicker.clone())))
+    if !image.is_empty() {
+        // brand artwork (mascot / app icon) clipped into a larger hexagon plate
+        out.push("<clipPath id=\"edemblem\"><path d=\"${ed_hex(100u64, 112u64, 42u64)}\"/></clipPath>\n")
+        out.push("<path d=\"${ed_hex(100u64, 112u64, 44u64)}\" fill=\"#0a0d11\" stroke=\"${accent}\" stroke-width=\"1.8\"/>\n")
+        out.push("<image x=\"64\" y=\"76\" width=\"72\" height=\"72\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#edemblem)\" href=\"data:image/png;base64,${image}\"/>\n")
+        out.push("<path d=\"${ed_hex(100u64, 112u64, 44u64)}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1.8\"/>\n")
+    } else {
+        out.push("<path d=\"${ed_hex(100u64, 112u64, 34u64)}\" fill=\"#0a0d11\" stroke=\"${accent}\" stroke-width=\"1.8\"/>\n")
+        out.push("<g transform=\"translate(79 91) scale(0.66)\">")
+        out.push(icon_body(icon))
+        out.push("</g>\n")
+    }
+    let ts: u64 = 50u64
+    while ts > 26u64 && measure(title.clone(), ts, true) > 474u64 {
+        ts -= 2u64
+    }
+    out.push(ed_txt(152u64, 110u64, ts, true, 1u64, "".clone(), RIG_BONE.clone(), title.clone()))
+    out.push(ed_txt(152u64, 140u64, 12u64, true, 2u64, "".clone(), accent.clone(), std.text.upper(stack.clone())))
+    let dy: u64 = 204u64
+    for l in dl {
+        out.push(ed_txt(64u64, dy, 15u64, false, 0u64, "".clone(), "#c3ccd4".clone(), l.clone()))
+        dy += 25u64
+    }
+
+    // scope screen on the right
+    let sx0: u64 = 668u64
+    let sxw: u64 = 468u64
+    let sxh: u64 = 252u64
+    let sy0: u64 = 64u64
+    out.push("<rect x=\"${sx0}\" y=\"${sy0}\" width=\"${sxw}\" height=\"${sxh}\" rx=\"3\" fill=\"#0a0f14\" stroke=\"#38434f\" stroke-width=\"1\"/>\n")
+    out.push("<path d=\"M${sx0} ${sy0 + 28u64} H${sx0 + sxw}\" stroke=\"#38434f\" stroke-width=\"1\"/>\n")
+    let scope_name: str = if icon == "chip" { "SIGNAL".clone() } else { std.text.upper(icon.clone()) }
+    out.push(ed_txt(sx0 + 14u64, sy0 + 19u64, 10u64, true, 2u64, "".clone(), accent.clone(), "SCOPE // ${scope_name}"))
+    out.push("<circle cx=\"${sx0 + sxw - 44u64}\" cy=\"${sy0 + 14u64}\" r=\"2.6\" fill=\"${accent}\"/>\n")
+    out.push("<circle cx=\"${sx0 + sxw - 32u64}\" cy=\"${sy0 + 14u64}\" r=\"2.6\" fill=\"${RIG_DIM}\" opacity=\"0.6\"/>\n")
+    out.push("<circle cx=\"${sx0 + sxw - 20u64}\" cy=\"${sy0 + 14u64}\" r=\"2.6\" fill=\"${RIG_DIM}\" opacity=\"0.3\"/>\n")
+    let scx: u64 = sx0 + 12u64
+    let scy: u64 = sy0 + 38u64
+    let scw: u64 = sxw - 24u64
+    let sch: u64 = sxh - 50u64
+    out.push("<rect x=\"${scx}\" y=\"${scy}\" width=\"${scw}\" height=\"${sch}\" fill=\"#05080d\" stroke=\"${accent}\" stroke-opacity=\"0.45\" stroke-width=\"1\"/>\n")
+    out.push("<clipPath id=\"edscope\"><rect x=\"${scx}\" y=\"${scy}\" width=\"${scw}\" height=\"${sch}\"/></clipPath>\n")
+    out.push("<g clip-path=\"url(#edscope)\">\n")
+    out.push("<rect x=\"${scx}\" y=\"${scy}\" width=\"${scw}\" height=\"${sch}\" fill=\"url(#edgrid)\" opacity=\"0.55\"/>\n")
+    out.push(ed_scope_art(icon, scx, scy, scw, sch, accent.clone()))
+    out.push("</g>\n")
+    out.push("<path d=\"M${scx} ${scy + 10u64} V${scy} H${scx + 10u64} M${scx + scw - 10u64} ${scy} H${scx + scw} V${scy + 10u64} M${scx + scw} ${scy + sch - 10u64} V${scy + sch} H${scx + scw - 10u64} M${scx + 10u64} ${scy + sch} H${scx} V${scy + sch - 10u64}\" fill=\"none\" stroke=\"${accent}\" stroke-width=\"1.4\" opacity=\"0.8\"/>\n")
+
+    // feature panels
+    let pi2: u64 = 0u64
+    for panel in panels.clone() {
+        let parts: Vec<str> = std.text.split(panel.clone(), ";")
+        if parts.len() > 0u64 && !std.text.trim(parts[0].clone()).is_empty() {
+            let px: u64 = if pi2 == 0u64 { p0 } else { p1 }
+            let pw_i: u64 = if pcount == 2u64 { pw } else { pw }
+            let heading: str = std.text.trim(parts[0].clone())
+            out.push("<rect x=\"${px}\" y=\"${yb}\" width=\"${pw_i}\" height=\"${ph}\" rx=\"3\" fill=\"#0c1218\" stroke=\"#2b3644\" stroke-width=\"1\"/>\n")
+            out.push("<rect x=\"${px}\" y=\"${yb + 16u64}\" width=\"4\" height=\"26\" fill=\"${accent}\"/>\n")
+            out.push(ed_txt(px + 20u64, yb + 36u64, 19u64, true, 0u64, "".clone(), RIG_BONE.clone(), heading.clone()))
+            out.push("<path d=\"M${px + 20u64} ${yb + 50u64} H${px + pw_i - 20u64}\" stroke=\"#2b3644\" stroke-width=\"1\"/>\n")
+            out.push("<rect x=\"${px + 20u64}\" y=\"${yb + 49u64}\" width=\"56\" height=\"3\" fill=\"${accent}\"/>\n")
+            let ri: u64 = 1u64
+            while ri < parts.len() {
+                let row: str = parts[ri].clone()
+                let kv: (str, str) = ed_pair(row.clone())
+                let ry2: u64 = yb + 62u64 + (ri - 1u64) * 48u64
+                out.push("<rect x=\"${px + 14u64}\" y=\"${ry2}\" width=\"${pw_i - 28u64}\" height=\"40\" rx=\"2\" fill=\"#0f151c\" stroke=\"#1f2a35\" stroke-width=\"1\"/>\n")
+                out.push("<circle cx=\"${px + 36u64}\" cy=\"${ry2 + 20u64}\" r=\"6.5\" fill=\"${accent}\" opacity=\"0.22\"/>\n")
+                out.push("<circle cx=\"${px + 36u64}\" cy=\"${ry2 + 20u64}\" r=\"3\" fill=\"${accent}\"/>\n")
+                out.push(ed_txt(px + 54u64, ry2 + 25u64, 14u64, false, 0u64, "".clone(), RIG_BONE.clone(), kv.0.clone()))
+                out.push(ed_txt(px + pw_i - 28u64, ry2 + 24u64, 11u64, false, 1u64, "end".clone(), RIG_DIM.clone(), std.text.upper(kv.1.clone())))
+                ri += 1u64
+            }
+        }
+        pi2 += 1u64
+    }
+
+    // footer
+    out.push("<path d=\"M64 ${h - 40u64} H1136\" stroke=\"#2a3542\" stroke-width=\"1\"/>\n")
+    out.push(ed_txt(64u64, h - 18u64, 11u64, false, 2u64, "".clone(), RIG_DIM.clone(), std.text.upper(serial.clone())))
+    out.push(ed_txt(1136u64, h - 18u64, 11u64, false, 2u64, "end".clone(), RIG_DIM.clone(), "RIG-LINK // THE TREE IS THE SOURCE OF TRUTH"))
+    out.push(ed_close(w, h))
+    out
+}
+
+// ---------------------------------------------------------------- 07 activity card
+
+fn ed_level_color(v: i64) -> str {
+    if v <= 0i64 {
+        "#10161c".clone()
+    } else if v <= 5i64 {
+        "#0f3a2c".clone()
+    } else if v <= 12i64 {
+        "#14523a".clone()
+    } else if v <= 26i64 {
+        "#1d7d58".clone()
+    } else if v <= 58i64 {
+        "#29a878".clone()
+    } else {
+        "#46f2a0".clone()
+    }
+}
+
+/// 1200-wide contribution card: real data from the GitHub contribution calendar.
+/// vals = 7 days per week column (Sunday..Saturday, week-major). months = "0:Dec,4:Jan".
+/// stats = "CONTRIBUTIONS=3484;ACTIVE DAYS=182;LONGEST STREAK=31;BUSIEST DAY=108".
+pub fn rig_activity_svg(title: str, meta: str, vals: Vec<i64>, months: str, stats: str, note: str, accent: str, peak: u64) -> str {
+    let w: u64 = 1200u64
+    let x0: u64 = 88u64
+    let y0: u64 = 224u64
+    let pitch: u64 = 19u64
+    let cell: u64 = 15u64
+    let n: u64 = vals.len()
+    let weeks: u64 = n / 7u64
+    let grid_w: u64 = if weeks > 0u64 { weeks * pitch - 4u64 } else { 0u64 }
+    let grid_h: u64 = 7u64 * pitch - 4u64
+    let ly: u64 = y0 + grid_h + 26u64
+    let h: u64 = ly + 62u64
+
+    let tiles: Vec<str> = std.text.split(stats.clone(), ";")
+    let nt: u64 = tiles.len()
+    let tw: u64 = 138u64
+    let gap: u64 = 10u64
+    let tgap: u64 = if nt > 1u64 { (nt - 1u64) * gap } else { 0u64 }
+    let tot: u64 = nt * tw + tgap
+    let tx0: u64 = 1136u64 - tot
+    let out = ed_shell(w, h, title.clone(), accent.clone(), "0.88", "0.12", true)
+    out.push("<rect x=\"0\" y=\"0\" width=\"6\" height=\"${h}\" fill=\"${accent}\"/>\n")
+    out.push(ed_brackets(w, h, accent.clone(), 14u64, 16u64))
+    let title_max: u64 = tx0 - 64u64 - 30u64
+    let tsz: u64 = 40u64
+    while tsz > 22u64 && measure(title.clone(), tsz, true) > title_max {
+        tsz -= 2u64
+    }
+    out.push(ed_txt(64u64, 72u64, tsz, true, 1u64, "".clone(), RIG_BONE.clone(), title.clone()))
+    let meta_max: u64 = tx0 - 64u64 - 30u64
+    let msz: u64 = 13u64
+    while msz > 9u64 && measure(meta.clone(), msz, false) > meta_max {
+        msz -= 1u64
+    }
+    out.push(ed_txt(64u64, 102u64, msz, false, 1u64, "".clone(), RIG_DIM.clone(), meta.clone()))
+    let ti: u64 = 0u64
+    for tile in tiles.clone() {
+        let t: str = std.text.trim(tile.clone())
+        if !t.is_empty() {
+            let kv: (str, str) = ed_pair(t.clone())
+            let tx: u64 = tx0 + ti * (tw + gap)
+            out.push("<rect x=\"${tx}\" y=\"44\" width=\"${tw}\" height=\"72\" rx=\"3\" fill=\"#0c1218\" stroke=\"#2b3644\" stroke-width=\"1\"/>\n")
+            out.push("<rect x=\"${tx}\" y=\"44\" width=\"${tw}\" height=\"3\" fill=\"${accent}\" opacity=\"0.8\"/>\n")
+            let ls: str = std.text.upper(kv.0.clone())
+            let lsz: u64 = if ed_tw(ls.clone(), 10u64, true, 1u64) > tw - 20u64 { 8u64 } else { 10u64 }
+            out.push(ed_txt(tx + 12u64, 68u64, lsz, true, 1u64, "".clone(), "#9fb0bf".clone(), ls.clone()))
+            let vs: u64 = 26u64
+            while vs > 14u64 && measure(kv.1.clone(), vs, true) > tw - 24u64 {
+                vs -= 2u64
+            }
+            out.push(ed_txt(tx + 12u64, 102u64, vs, true, 0u64, "".clone(), RIG_BONE.clone(), kv.1.clone()))
+            ti += 1u64
+        }
+    }
+    out.push("<path d=\"M64 150 H1136\" stroke=\"#38434f\" stroke-width=\"1\"/>\n")
+    out.push("<rect x=\"64\" y=\"147\" width=\"120\" height=\"4\" fill=\"${accent}\"/>\n")
+
+    // month labels (skip any label that would collide with the previous one)
+    let last_end: u64 = 0u64
+    for m in std.text.split(months.clone(), ",") {
+        let ms: str = std.text.trim(m.clone())
+        if !ms.is_empty() {
+            let mp: Vec<str> = std.text.split(ms.clone(), ":")
+            if mp.len() >= 2u64 {
+                let idx: Result<u64, Fail> = try {
+                    .Ok(std.num.parse_u64(mp[0].clone())?)
+                } catch {
+                    std.Malformed { .. } => .Err(fail_msg("bad month index in '$ms'")),
+                    std.Overflow { .. } => .Err(fail_msg("bad month index in '$ms'")),
+                }
+                match idx {
+                    .Ok(k) => {
+                        if k < weeks {
+                            let lx: u64 = x0 + k * pitch + 2u64
+                            if lx >= last_end {
+                                out.push(ed_txt(lx, y0 - 12u64, 11u64, false, 1u64, "".clone(), "#9fb0bf".clone(), mp[1].clone()))
+                                last_end = lx + measure(mp[1].clone(), 11u64, false) + 12u64
+                            }
+                        }
+                    }
+                    .Err(_) => {}
+                }
+            }
+        }
+    }
+
+    // weekday labels on rows 1, 3, 5 (Mon, Wed, Fri)
+    out.push(ed_txt(x0 - 12u64, y0 + pitch + 11u64, 10u64, false, 1u64, "end".clone(), RIG_DIM.clone(), "MON"))
+    out.push(ed_txt(x0 - 12u64, y0 + 3u64 * pitch + 11u64, 10u64, false, 1u64, "end".clone(), RIG_DIM.clone(), "WED"))
+    out.push(ed_txt(x0 - 12u64, y0 + 5u64 * pitch + 11u64, 10u64, false, 1u64, "end".clone(), RIG_DIM.clone(), "FRI"))
+
+    // frame + cells
+    out.push("<rect x=\"${x0 - 6u64}\" y=\"${y0 - 6u64}\" width=\"${grid_w + 12u64}\" height=\"${grid_h + 12u64}\" rx=\"3\" fill=\"#070b0f\" stroke=\"#2b3644\" stroke-width=\"1\"/>\n")
+    let wi: u64 = 0u64
+    while wi < weeks {
+        let di: u64 = 0u64
+        while di < 7u64 {
+            let idx: u64 = wi * 7u64 + di
+            if idx < n {
+                let v: i64 = vals[idx]
+                let col: str = ed_level_color(v)
+                let cx: u64 = x0 + wi * pitch
+                let cy: u64 = y0 + di * pitch
+                out.push("<rect x=\"${cx}\" y=\"${cy}\" width=\"${cell}\" height=\"${cell}\" rx=\"2.5\" fill=\"${col}\"/>")
+            }
+            di += 1u64
+        }
+        wi += 1u64
+    }
+    if weeks > 0u64 && peak < n {
+        let pwi: u64 = peak / 7u64
+        let pdi: u64 = peak % 7u64
+        let prx: u64 = x0 + pwi * pitch
+        let pry: u64 = y0 + pdi * pitch
+        out.push("<rect x=\"${prx - 2u64}\" y=\"${pry - 2u64}\" width=\"${cell + 4u64}\" height=\"${cell + 4u64}\" rx=\"3.5\" fill=\"none\" stroke=\"${RIG_BONE}\" stroke-width=\"1.4\"/>")
+    }
+    out.push("\n")
+
+    // footer: streak note + legend
+    out.push("<path d=\"M64 ${ly} H1136\" stroke=\"#38434f\" stroke-width=\"1\"/>\n")
+    if !note.is_empty() {
+        out.push(ed_txt(64u64, ly + 30u64, 13u64, false, 1u64, "".clone(), "#a9b6c2".clone(), note.clone()))
+    }
+    // legend: LESS [5 swatches] MORE
+    let by: u64 = ly + 20u64
+    out.push(ed_txt(940u64, by + 11u64, 10u64, false, 1u64, "end".clone(), RIG_DIM.clone(), "LESS"))
+    let sw: u64 = 0u64
+    while sw < 5u64 {
+        let lv: i64 = if sw == 0u64 {
+            0i64
+        } else if sw == 1u64 {
+            4i64
+        } else if sw == 2u64 {
+            10i64
+        } else if sw == 3u64 {
+            20i64
+        } else {
+            80i64
+        }
+        let sc: str = ed_level_color(lv)
+        out.push("<rect x=\"${952u64 + sw * 18u64}\" y=\"${by}\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"${sc}\"/>")
+        sw += 1u64
+    }
+    out.push("\n")
+    out.push(ed_txt(1048u64, by + 11u64, 10u64, false, 1u64, "".clone(), RIG_DIM.clone(), "MORE"))
+    out.push(ed_close(w, h))
+    out
+}
+
+// ---------------------------------------------------------------- 08 toolkit rack
+
+/// Bento toolkit: panels in two masonry columns. panels spec:
+/// "Heading::item,item,item::note||Heading2::item,item".
+pub fn rig_toolkit_svg(title: str, subtitle: str, panels_spec: str, accent: str) -> str {
+    let w: u64 = 1200u64
+    let top: u64 = 156u64
+    let pw: u64 = 528u64
+    let col_w: u64 = 232u64
+    let x0: u64 = 64u64
+    let x1: u64 = 64u64 + pw + 16u64
+
+    // pass 1: heights
+    let panels: Vec<str> = std.text.split(panels_spec.clone(), "||")
+    let heights = Vec.new<u64>()
+    let row_counts = Vec.new<u64>()
+    for panel in panels.clone() {
+        let parts: Vec<str> = std.text.split(panel.clone(), "::")
+        let items: Vec<str> = if parts.len() >= 2u64 { std.text.split(parts[1].clone(), ",") } else { Vec.new<str>() }
+        let ni: u64 = items.len()
+        let rows: u64 = (ni + 1u64) / 2u64
+        let has_note: bool = parts.len() >= 3u64 && !std.text.trim(parts[2].clone()).is_empty()
+        let nadd: u64 = if has_note { 26u64 } else { 0u64 }
+        let ph: u64 = 62u64 + rows * 27u64 + nadd + 14u64
+        heights.push(ph)
+        row_counts.push(rows)
+    }
+
+    // pass 2: masonry into two columns (shortest column wins)
+    let col_h0: u64 = 0u64
+    let col_h1: u64 = 0u64
+    let pcol = Vec.new<u64>()
+    let py = Vec.new<u64>()
+    let pi: u64 = 0u64
+    for panel in panels.clone() {
+        let ph: u64 = heights[pi]
+        if col_h0 <= col_h1 {
+            pcol.push(0u64)
+            py.push(col_h0)
+            col_h0 += ph + 16u64
+        } else {
+            pcol.push(1u64)
+            py.push(col_h1)
+            col_h1 += ph + 16u64
+        }
+        pi += 1u64
+    }
+    let tallest: u64 = if col_h0 > col_h1 { col_h0 } else { col_h1 }
+    let h: u64 = top + tallest + 44u64
+
+    let out = ed_shell(w, h, title.clone(), accent.clone(), "0.9", "0.12", true)
+    out.push("<rect x=\"0\" y=\"0\" width=\"6\" height=\"${h}\" fill=\"${accent}\"/>\n")
+    out.push(ed_brackets(w, h, accent.clone(), 14u64, 16u64))
+    out.push(ed_txt(64u64, 64u64, 40u64, true, 1u64, "".clone(), RIG_BONE.clone(), title.clone()))
+    if !subtitle.is_empty() {
+        out.push(ed_txt(64u64, 96u64, 13u64, false, 1u64, "".clone(), RIG_DIM.clone(), subtitle.clone()))
+    }
+    out.push("<path d=\"M64 126 H1136\" stroke=\"#38434f\" stroke-width=\"1\"/>\n")
+    out.push("<rect x=\"64\" y=\"123\" width=\"120\" height=\"4\" fill=\"${accent}\"/>\n")
+
+    // draw panels
+    let pj: u64 = 0u64
+    for panel in panels.clone() {
+        let parts: Vec<str> = std.text.split(panel.clone(), "::")
+        let heading: str = std.text.trim(parts[0].clone())
+        let items: Vec<str> = if parts.len() >= 2u64 { std.text.split(parts[1].clone(), ",") } else { Vec.new<str>() }
+        let note: str = if parts.len() >= 3u64 { std.text.trim(parts[2].clone()) } else { "".clone() }
+        let px: u64 = if pcol[pj] == 0u64 { x0 } else { x1 }
+        let yb: u64 = top + py[pj]
+        let ph: u64 = heights[pj]
+        out.push("<rect x=\"${px}\" y=\"${yb}\" width=\"${pw}\" height=\"${ph}\" rx=\"3\" fill=\"#0c1218\" stroke=\"#2b3644\" stroke-width=\"1\"/>\n")
+        out.push("<rect x=\"${px}\" y=\"${yb + 16u64}\" width=\"4\" height=\"24\" fill=\"${accent}\"/>\n")
+        out.push(ed_txt(px + 20u64, yb + 34u64, 18u64, true, 0u64, "".clone(), RIG_BONE.clone(), heading.clone()))
+        out.push("<path d=\"M${px + 20u64} ${yb + 46u64} H${px + pw - 20u64}\" stroke=\"#2b3644\" stroke-width=\"1\"/>\n")
+        let hw: u64 = measure(heading.clone(), 18u64, true)
+        let uw: u64 = if hw > pw - 40u64 { pw - 40u64 } else { hw }
+        out.push("<rect x=\"${px + 20u64}\" y=\"${yb + 45u64}\" width=\"${uw}\" height=\"3\" fill=\"${accent}\"/>\n")
+        // rows: two columns; an item wider than a column takes the whole row alone
+        let ri: u64 = 0u64
+        let in_row: bool = false
+        let col: u64 = 0u64
+        for it0 in items.clone() {
+            let it: str = std.text.trim(it0.clone())
+            let wi: u64 = measure(it.clone(), 13u64, false) + 16u64
+            let place_col: u64 = col
+            if wi > col_w {
+                if in_row {
+                    ri += 1u64
+                    in_row = false
+                }
+                place_col = 0u64
+                // draw solo row
+                let bx: u64 = px + 20u64
+                let by: u64 = yb + 62u64 + ri * 27u64
+                out.push("<rect x=\"${bx + 1u64}\" y=\"${by + 6u64}\" width=\"6\" height=\"6\" fill=\"${accent}\"/>\n")
+                out.push(ed_txt(bx + 16u64, by + 14u64, 13u64, false, 0u64, "".clone(), "#d5dde3".clone(), it.clone()))
+                ri += 1u64
+                col = 0u64
+            } else if in_row {
+                // second column of the current row
+                let bx: u64 = px + 20u64 + col_w + 14u64
+                let by: u64 = yb + 62u64 + ri * 27u64
+                out.push("<rect x=\"${bx + 1u64}\" y=\"${by + 6u64}\" width=\"6\" height=\"6\" fill=\"${accent}\"/>\n")
+                out.push(ed_txt(bx + 16u64, by + 14u64, 13u64, false, 0u64, "".clone(), "#d5dde3".clone(), it.clone()))
+                ri += 1u64
+                in_row = false
+                col = 0u64
+            } else {
+                let bx: u64 = px + 20u64
+                let by: u64 = yb + 62u64 + ri * 27u64
+                out.push("<rect x=\"${bx + 1u64}\" y=\"${by + 6u64}\" width=\"6\" height=\"6\" fill=\"${accent}\"/>\n")
+                out.push(ed_txt(bx + 16u64, by + 14u64, 13u64, false, 0u64, "".clone(), "#d5dde3".clone(), it.clone()))
+                in_row = true
+                col += 1u64
+            }
+        }
+        if !note.is_empty() {
+            let ny: u64 = yb + ph - 18u64
+            let ns: u64 = 12u64
+            let nw: u64 = measure(note.clone(), ns, false)
+            let shown: str = if nw <= pw - 40u64 { note.clone() } else { ed_wrap(note.clone(), ns, false, pw - 40u64)[0].clone() }
+            out.push(ed_txt(px + 20u64, ny, ns, false, 0u64, "".clone(), "#93a2b0".clone(), shown))
+        }
+        pj += 1u64
+    }
+    out.push(ed_txt(1136u64, h - 18u64, 10u64, false, 2u64, "end".clone(), RIG_DIM.clone(), "BSVG ${VERSION} // RIG-LINK"))
+    out.push(ed_close(w, h))
+    out
+}
+
+test "rig_section_svg draws index, kicker, title and accent rule" {
+    let s: str = rig_section_svg("01".clone(), "IDENTITY".clone(), "Hello, I'm Konstantin.".clone(), RIG_RED.clone())
+    assert std.text.starts_with(s.clone(), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 148\"")
+    assert std.text.contains(s.clone(), ">01</text>")
+    assert std.text.contains(s.clone(), ">/ IDENTITY</text>")
+    assert std.text.contains(s.clone(), ">Hello, I&#39;m Konstantin.</text>")
+    assert std.text.contains(s.clone(), "SEC-01 // RIG-LINK")
+    assert std.text.contains(s.clone(), "url(#edgrid)")
+}
+
+test "rig_note_svg grows with wrapped paragraphs" {
+    let a: str = rig_note_svg("ABOUT".clone(), "".clone(), "one two three".clone(), RIG_RED.clone())
+    let b: str = rig_note_svg("ABOUT".clone(), "".clone(), "one|two|three|four".clone(), RIG_RED.clone())
+    assert std.text.contains(a.clone(), ">ABOUT</text>")
+    assert std.text.contains(b.clone(), ">four</text>")
+    let ha: u64 = measure("one two three".clone(), 19u64, false)
+    assert ha > 0u64
+    assert std.text.contains(a.clone(), "viewBox=\"0 0 1200 ")
+    assert !std.text.contains(a.clone(), ">two</text>")
+}
+
+test "rig_link_svg is a 244x64 chamfered plate with an icon tile" {
+    let l: str = rig_link_svg("Website".clone(), "kostyk348.github.io".clone(), "bweb".clone(), RIG_AMBER.clone())
+    assert std.text.starts_with(l.clone(), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 244 64\"")
+    assert std.text.contains(l.clone(), ">Website</text>")
+    assert std.text.contains(l.clone(), ">KOSTYK348.GITHUB.IO</text>")
+    assert std.text.contains(l.clone(), "url(#lkplate)")
+    let plain: str = rig_link_svg("Mail".clone(), "".clone(), "bmail".clone(), RIG_AMBER.clone())
+    assert std.text.contains(plain.clone(), ">Mail</text>")
+}
+
+test "rig_footer_svg carries hazard band, serial and barcode" {
+    let f: str = rig_footer_svg("Konstantin Parashchuk".clone(), "Automation engineer".clone(), "KOSTYA.P // RIG-LINK".clone(), "learning by building".clone(), RIG_RED.clone())
+    assert std.text.contains(f.clone(), "viewBox=\"0 0 1200 150\"")
+    assert std.text.contains(f.clone(), "url(#haz)")
+    assert std.text.contains(f.clone(), ">LEARNING BY BUILDING</text>")
+    assert std.text.contains(f.clone(), ">KOSTYA.P // RIG-LINK</text>")
+    assert std.text.contains(f.clone(), ">Konstantin Parashchuk</text>")
+}
+
+test "rig_card_svg draws emblem image when given and glyph otherwise" {
+    let rows: str = "Panel;row one=TAG;row two=TAG2||Panel B;row three=TAG3".clone()
+    let a: str = rig_card_svg("01 / TEST".clone(), "mbSCADA".clone(), "Rust".clone(), "desc".clone(), rows.clone(), "mbscada".clone(), RIG_AMBER.clone(), "RIG-01".clone(), "".clone())
+    assert std.text.contains(a.clone(), "viewBox=\"0 0 1200 ")
+    assert std.text.contains(a.clone(), ">Panel</text>")
+    assert std.text.contains(a.clone(), ">row one</text>")
+    assert std.text.contains(a.clone(), ">TAG</text>")
+    assert !std.text.contains(a.clone(), "<image ")
+    let b: str = rig_card_svg("01 / TEST".clone(), "mbSCADA".clone(), "Rust".clone(), "desc".clone(), rows, "mbscada".clone(), RIG_AMBER.clone(), "RIG-01".clone(), "QUJD".clone())
+    assert std.text.contains(b.clone(), "<image x=\"64\" y=\"76\" width=\"72\" height=\"72\"")
+    assert std.text.contains(b.clone(), "data:image/png;base64,QUJD")
+    assert std.text.contains(b.clone(), "clip-path=\"url(#edemblem)\"")
+}
+
+test "rig_hero_svg draws name, hub nodes and trace" {
+    let h: str = rig_hero_svg("Konstantin Parashchuk".clone(), "Automation engineer".clone(), "// GITHUB".clone(), "MSc LETI 2025".clone(), "learning by building".clone(), ["rust".clone(), "c".clone()].to_vec(), ["SCADA".clone(), "RUST".clone(), "LINUX".clone()].to_vec(), "chip".clone(), RIG_RED.clone(), false)
+    assert std.text.starts_with(h.clone(), "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 540\"")
+    assert std.text.contains(h.clone(), ">KONSTANTIN</text>")
+    assert std.text.contains(h.clone(), ">PARASHCHUK</text>")
+    assert std.text.contains(h.clone(), ">SCADA</text>")
+    assert std.text.contains(h.clone(), ">RUST</text>")
+    assert std.text.contains(h.clone(), "MSC LETI 2025")
+    assert !std.text.contains(h.clone(), "animateTransform")
+    let live: str = rig_hero_svg("A B".clone(), "r".clone(), "k".clone(), "m".clone(), "t".clone(), Vec.new<str>(), ["X".clone()].to_vec(), "chip".clone(), RIG_RED.clone(), true)
+    assert std.text.contains(live.clone(), "animateTransform")
+    assert std.text.contains(live.clone(), "<animate attributeName=\"stroke-dashoffset\"")
+}
+
+test "ed_file_b64 rejects a missing file with a clear message" {
+    provide { std.sys.Host, std.os.Libc } {
+        match ed_file_b64("/nonexistent/bsvg-mascot.png".clone()) {
+            .Ok(_) => assert false,
+            .Err(e) => assert std.text.contains(e.message, "cannot read image"),
+        }
+    }
+}
+
+test "rig_activity_svg draws a grid of cells, stat tiles and a legend" {
+    let mut_data = "0,1,0,4,0,0,0,3,18,2,0,0,0,0,0,0,1,0,5,0,0,0,0,0,0,0,0,0".clone()
+    let parsed: Vec<Series> = parse_series(mut_data)?
+    let a: str = rig_activity_svg("Public contributions".clone(), "2026-01-01 – 2027-01-01 · UTC".clone(), parsed[0].values.clone(), "0:Jan,2:Mar".clone(), "CONTRIBUTIONS=42;ACTIVE DAYS=6".clone(), "Longest streak · 3 days".clone(), C_GREEN.clone(), 8u64)
+    assert std.text.contains(a.clone(), "viewBox=\"0 0 1200 ")
+    assert std.text.contains(a.clone(), ">CONTRIBUTIONS</text>")
+    assert std.text.contains(a.clone(), ">42</text>")
+    assert std.text.contains(a.clone(), ">Jan</text>")
+    assert std.text.contains(a.clone(), ">Mar</text>")
+    assert std.text.contains(a.clone(), ">MON</text>")
+    assert std.text.contains(a.clone(), ">FRI</text>")
+    assert std.text.contains(a.clone(), ">LESS</text>")
+    assert std.text.contains(a.clone(), ">MORE</text>")
+    assert std.text.contains(a.clone(), "fill=\"#46f2a0\"")
+    assert std.text.contains(a.clone(), "stroke=\"#e2ddd2\" stroke-width=\"1.4\"")
+    assert std.text.contains(a.clone(), "Longest streak · 3 days")
+}
+
+test "rig_toolkit_svg lays panels in two columns and wraps long items" {
+    let spec: str = "Languages::Rust,C,C++,Blood,BREV::two of these are ours||Protocols::Modbus,OPC UA,MQTT,Profinet,Profibus,EtherNet/IP".clone()
+    let t: str = rig_toolkit_svg("Skills & technology".clone(), "what I actually use".clone(), spec, RIG_RED.clone())
+    assert std.text.contains(t.clone(), ">Languages</text>")
+    assert std.text.contains(t.clone(), ">Protocols</text>")
+    assert std.text.contains(t.clone(), ">Rust</text>")
+    assert std.text.contains(t.clone(), ">EtherNet/IP</text>")
+    assert std.text.contains(t.clone(), "two of these are ours")
+    assert std.text.contains(t.clone(), "viewBox=\"0 0 1200 ")
+}

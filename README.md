@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/banner.svg" alt="bsvg" width="100%"></p>
 
-<p align="center"><img src="docs/badge-blood.svg" alt="Blood 0.0.28"> <img src="docs/badge-version.svg" alt="version 0.5.0"> <img src="docs/badge-license.svg" alt="MIT"> <img src="docs/badge-deps.svg" alt="std only"> <img src="docs/badge-tests.svg" alt="tests green"></p>
+<p align="center"><img src="docs/badge-blood.svg" alt="Blood 0.0.28"> <img src="docs/badge-version.svg" alt="version 0.10.0"> <img src="docs/badge-license.svg" alt="MIT"> <img src="docs/badge-deps.svg" alt="std only"> <img src="docs/badge-tests.svg" alt="tests green"></p>
 
 # bsvg
 
@@ -28,9 +28,25 @@ bsvg ring --value 73 [--label TEXT] [--color #hex] [--static] -o FILE
 bsvg measure --text TEXT [--size N]
 bsvg palette
 bsvg help | --version
+
+# RIG editorial profile art (v0.10.0): hero with an orbital hub, numbered section strips,
+# note plates, project dossiers (emblem = glyph or embedded PNG), real-data activity card,
+# toolkit rack, link buttons and a footer plate.
+bsvg rig-hero --title NAME [--subtitle ROLE] [--label KICKER] [--meta LINE] [--value TAGLINE] \
+    [--tag A,B] [--labels NODE,NODE] [--icon NAME] [--accent #hex] [--static] -o FILE
+bsvg rig-section --value 01 --label IDENTITY --title HEADING [--accent #hex] -o FILE
+bsvg rig-note [--label KICKER] [--title HEADING] --lines "para|para" [--accent #hex] -o FILE
+bsvg rig-card --value SERIAL --label KICKER --title TITLE --subtitle STACK --lines "desc" \
+    --rows "Panel;row=tag;row=tag||Panel;row=tag" [--icon NAME] [--image PNG] [--accent #hex] -o FILE
+bsvg rig-activity --title TITLE --meta RANGE --data "0,3,1,..." --labels "0:Dec,4:Jan" \
+    --stats "CONTRIBUTIONS=3484;ACTIVE DAYS=133" [--label NOTE] [--value PEAK_IDX] [--accent #hex] -o FILE
+bsvg rig-toolkit --title TITLE [--subtitle LINE] --lines "Heading::item,item::note||Heading2::item" \
+    [--accent #hex] -o FILE
+bsvg rig-link --label LABEL --value SUB [--icon NAME] [--color #hex] -o FILE
+bsvg rig-footer --title NAME --subtitle ROLE --label SERIAL --value TAGLINE [--accent #hex] -o FILE
 ```
 
-Icons: `agent-sidecar bmuse bharness bscreen bweb btadd bsvg tadd graph mail passport shield chip ring`.
+Icons (31): `agent-sidecar apass bgraph bharness bmail bmuse bscreen bstudio bsup bsvg btadd buring bweb tadd stepcore capsulecraft obeya brev eikon nosi sanguis mbscada bloom graph mail passport shield chip ring bolt radar cube`.
 
 ### What each generator does
 
@@ -44,6 +60,14 @@ Icons: `agent-sidecar bmuse bharness bscreen bweb btadd bsvg tadd graph mail pas
 | `wave` | 760×200 deterministic waveform bars with glow filter and a drifting scan column |
 | `ring` | 260×260 progress ring, percentage and label, animated `stroke-dasharray` sweep, glow |
 | `measure` | prints the estimated advance width of a string at a font size (ASCII 0.60em, Cyrillic 0.68em, CJK 1.00em, bold +4%) |
+| `rig-hero` | 1200×540 RIG hero: kicker, two-line stencil name, role, chamfered chips, signal trace into an orbital hub (dial ticks, rotating arcs, hex emblem plate, skill-node pills wired to the ring), hazard band, meta + tagline |
+| `rig-section` | 1200×148 numbered section strip: `01 / IDENTITY`, ghost index, display heading, accent rule |
+| `rig-note` | paragraph plate: kicker + heading + wrapped paragraphs (`|`), measure 860px, 18px gap between paragraphs, height grows with text |
+| `rig-card` | project dossier: emblem hexagon (glyph, or a PNG embedded as base64 `<image>` via `--image`), title, stack, wrapped description, `SCOPE` panel with bespoke vector art per icon (`mbscada` mimic, `capsulecraft` .eml stack, `tadd` canvas, `bloom` SDF shapes, `bmuse` artifacts, default oscilloscope), two feature panels from `--rows` |
+| `rig-activity` | contribution heatmap (7 rows × weeks), 5 intensity levels, month labels with collision skip, MON/WED/FRI, 4 stat tiles, peak-cell ring (`--value`), legend |
+| `rig-toolkit` | bento rack in two masonry columns; `--lines "Heading::item,item::note||…"`, items packed two per row and solo when wider than a column |
+| `rig-link` | 244×64 chamfered link button: icon tile, label, sub label, chevron — wrap it in `<a>` in a README |
+| `rig-footer` | 1200×150 footer plate: name, role, tagline, serial, deterministic barcode, hazard band |
 
 ### Real output
 
@@ -96,7 +120,22 @@ bsvg (one binary, std only)
 - Charts: one y-axis, up to five series colors cycling, up to two decimal places (fixed-point hundredths — no floats), no x-axis labels, no tooltips; `--data` values per series must be equal length.
 - Filters are limited to `feGaussianBlur`, `feTurbulence`/`feColorMatrix` noise and `feMerge`; no SVG masks other than `clipPath`.
 - Fonts are declared as `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`.
-- 17 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 20 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, sparkline, labeled bars, heatmap, flow, deck, error paths, `xmllint`).
+- 31 unit tests (`blood test`) + `scripts/smoke.sh` (palette, measure, 31 icons static+animated, animated banner determinism/filters/measure/shrink, multi-series/negative/decimal charts, badge with icon, terminal, wave, ring, sparkline, labeled bars, heatmap, flow, deck, art badge, fonts, social card, rig banner/badge, rig editorial hero/section/note/card/activity/toolkit/link/footer incl. `--image` error path, `xmllint`).
+
+## What's new in 0.10.0 — RIG editorial profile art
+
+`editorial.blood` scales the RIG language (Signalis / Dead Space: steel plates, rivets, hazard stripes, bone stencil type, signal traces) up to an editorial GitHub profile — the whole header of [github.com/kostyk348](https://github.com/kostyk348) is generated by it (`scripts/profile.sh`):
+
+- **`rig-hero`** — name block + orbital hub: 60 dial ticks, two rotating arcs (SMIL `animateTransform`), hex emblem plate, up to 9 stack-node pills on radius 214 with connectors, and a signal trace with one pulse that terminates on the ring. Animated by default (`--static` drops CSS/SMIL).
+- **`rig-section`** — numbered strip (`01 / IDENTITY`), ghost index, display heading shrinking to fit, accent rule with tick marks.
+- **`rig-note`** — paragraph plate with measured word wrap, 860px measure and real paragraph gaps; height grows with the text.
+- **`rig-card`** — project dossier: kicker, emblem (icon glyph *or* a brand PNG embedded as base64 `<image>` inside the hexagon via `--image FILE` — mascots and app icons win over generated glyphs), title, stack line, wrapped description, `SCOPE // …` panel with bespoke vector art per icon, and two feature panels from `--rows "Panel;row=tag;row=tag||Panel;row=tag"`.
+- **`rig-activity`** — real contribution heatmap: `--data` week-major counts, `--labels "0:Dec,4:Jan"` month positions (labels that would collide are skipped), five green intensity levels, MON/WED/FRI, four `--stats` tiles, peak-cell ring via `--value IDX`, legend.
+- **`rig-toolkit`** — bento rack, two masonry columns, panels `Heading::item,item::note||…`, two items per row, items wider than a column take a full row alone.
+- **`rig-link`** — 244×64 chamfered link button (4 fit a README row at GitHub's content width), icon tile + label + sub label + chevron.
+- **`rig-footer`** — 1200×150 footer plate: name, role, tagline, serial, deterministic barcode, hazard band.
+- New icon: **`bloom`** (SDF rosette — four circles fused around a solid core).
+- `scripts/profile.sh` regenerates every profile asset (hero, 6 sections, note, 5 cards, activity from the GitHub GraphQL contribution calendar via `gh` + `bjq`, toolkit, 4 buttons, footer), XML-validates them with `xmllint` and embeds brand PNGs downscaled to 168px.
 
 ## What's new in 0.6.0 – 0.7.0
 
