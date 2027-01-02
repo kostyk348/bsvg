@@ -135,6 +135,7 @@ bsvg (one binary, std only)
 - **`rig-link`** — 244×64 chamfered link button (4 fit a README row at GitHub's content width), icon tile + label + sub label + chevron.
 - **`rig-footer`** — 1200×150 footer plate: name, role, tagline, serial, deterministic barcode, hazard band.
 - New icon: **`bloom`** (SDF rosette — four circles fused around a solid core).
+- **Repo README rollout** (`scripts/repo-rig.sh`, `scripts/rig-readme.awk`, `scripts/rollout-rig.sh`): decorates whole repositories — per repo it writes `docs/banner.svg` (`rig-banner`), `docs/badge-lang.svg` + `docs/badge-license.svg` (`rig-badge`), `docs/footer.svg` (`rig-footer`) and one `docs/sec-NN.svg` per `##` heading (`rig-section`), then rewrites README.md through `rig-readme.awk`: drops the old preamble (old banner, shields.io badges, badge rows), prints the `<!-- rig:header -->` block (banner + badges), replaces every `## Heading` with `<a name="sNN"></a>` + strip image and a `<p>` contents line, and appends the `<!-- rig:footer -->` block. READMEs with internal `#anchor` links keep their markdown headings (strips skipped, anchors stay valid). Idempotent; code fences are respected; Cyrillic headings work. `rollout-rig.sh` sparse-clones a list of repos, runs `repo-rig.sh`, commits and pushes.
 - `scripts/profile.sh` regenerates every profile asset (hero, 6 sections, note, 5 cards, activity from the GitHub GraphQL contribution calendar via `gh` + `bjq`, toolkit, 4 buttons, footer), XML-validates them with `xmllint` and embeds brand PNGs downscaled to 168px.
 
 ## What's new in 0.6.0 – 0.7.0
