@@ -28,14 +28,19 @@ NAMEUP=$(printf '%s' "$NAME" | tr 'a-z' 'A-Z')
 "$BIN" rig-banner --title "$NAME" --subtitle "$TAGLINE" --tag "$TAGS" --icon "$ICON" \
   --accent "$ACCENT" --label "RIG // $NAME" -o docs/banner.svg > /dev/null
 
-# ---- badges (honest facts only: language, licence when the repo has one)
-"$BIN" rig-badge --label language --value "$LANG" --color "$ACCENT" --icon chip \
-  -o docs/badge-lang.svg > /dev/null
-BADGES="docs/badge-lang.svg|Language: $LANG"
+# ---- badges (honest facts only: language when GitHub detects one, licence when the repo has one)
+BADGES=""
+if [ -n "$LANG" ] && [ "$LANG" != "-" ]; then
+  "$BIN" rig-badge --label language --value "$LANG" --color "$ACCENT" --icon chip \
+    -o docs/badge-lang.svg > /dev/null
+  BADGES="docs/badge-lang.svg|Language: $LANG"
+else
+  rm -f docs/badge-lang.svg
+fi
 if [ "$LIC" != "-" ]; then
   "$BIN" rig-badge --label license --value "$LIC" --color "#ff8a1f" --icon shield \
     -o docs/badge-license.svg > /dev/null
-  BADGES="$BADGES;docs/badge-license.svg|License: $LIC"
+  BADGES="${BADGES:+$BADGES;}docs/badge-license.svg|License: $LIC"
 else
   rm -f docs/badge-license.svg
 fi
@@ -71,7 +76,7 @@ if [ "$STRIPS" = "1" ] && [ -s "$TMP/sections.tsv" ]; then
 fi
 
 # ---- validate every generated SVG
-for f in docs/banner.svg docs/badge-lang.svg docs/footer.svg docs/sec-*.svg docs/badge-license.svg; do
+for f in docs/banner.svg docs/badge-lang.svg docs/footer.svg docs/sec-*.svg docs/badge-license.svg docs/badge.svg; do
   [ -f "$f" ] || continue
   xmllint --noout "$f" || { echo "repo-rig: xmllint rejected $f" >&2; exit 1; }
 done

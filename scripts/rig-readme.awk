@@ -86,8 +86,10 @@ END {
 
   print "<!-- rig:header -->"
   print "<p align=\"center\"><img src=\"docs/banner.svg\" alt=\"" alt "\" width=\"100%\"></p>"
-  print ""
-  print "<p align=\"center\">" bhs "</p>"
+  if (bhs != "") {
+    print ""
+    print "<p align=\"center\">" bhs "</p>"
+  }
   print "<!-- /rig:header -->"
   print ""
 
